@@ -21,9 +21,9 @@
   .row{display:flex;gap:8px;align-items:center}
   .panel{background:var(--panel);border:1px solid var(--border);
          border-radius:10px;padding:12px;margin-bottom:12px}
-  input,select,button{font:inherit;background:#0f172a;border:1px solid var(--border);
+  input,select,button,textarea{font:inherit;background:#0f172a;border:1px solid var(--border);
          color:var(--text);border-radius:6px;padding:8px 10px;outline:none;min-height:38px}
-  input:focus{border-color:var(--accent)}
+  input:focus,textarea:focus{border-color:var(--accent)}
   input[type=number]{width:90px}
   button{cursor:pointer;background:var(--accent);color:#0f172a;border:none;font-weight:600}
   button.ghost{background:transparent;color:var(--text);border:1px solid var(--border);font-weight:400}
@@ -50,13 +50,15 @@
   .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.65);
        display:flex;align-items:center;justify-content:center;padding:16px;z-index:1000}
   .modal{background:var(--panel);border:1px solid var(--border);border-radius:10px;
-       padding:16px;max-width:500px;width:100%;max-height:90vh;overflow-y:auto}
+       padding:16px;max-width:560px;width:100%;max-height:90vh;overflow-y:auto}
   .presence-item{display:flex;justify-content:space-between;align-items:center;
        padding:8px 0;border-bottom:1px solid var(--border)}
   .presence-item:last-child{border-bottom:none}
   .presence-item .name{font-weight:500}
   .edit-attrib{font-size:11px;color:var(--accent);margin-left:4px}
   .tab-btn.active{background:var(--accent);color:#0f172a;font-weight:600}
+  #recipe-text-input{width:100%;min-height:160px;resize:vertical;
+       font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.45}
   @media (max-width:600px){
     body{padding:12px}
     .ing-row{grid-template-columns:1fr 70px 70px auto}
@@ -69,9 +71,9 @@
      Редактируйте этот массив. admin: true — может менять час сброса счётчика. -->
 <script>
 const ALLOWED_NAMES = [
-  { name: 'Иван Данилович', admin: true },
-  { name: 'Светлана Владимировна' },
-  { name: 'Тесто' }
+  { name: 'Вася', admin: true },
+  { name: 'Петя' },
+  { name: 'Маша' }
 ];
 </script>
 
@@ -99,8 +101,9 @@ const ALLOWED_NAMES = [
 <h2 id="form-title">Добавить рецепт</h2>
 <div class="panel" id="add-recipe-panel">
   <div id="lock-banner" class="hidden panel" style="background:#0f172a;border-color:var(--warn);color:var(--warn);margin-bottom:8px"></div>
-  <div class="row" style="margin-bottom:8px">
-    <input id="recipe-name" placeholder="Название (напр. Горчичный соус)" style="flex:1">
+  <div class="row" style="margin-bottom:8px;flex-wrap:wrap">
+    <input id="recipe-name" placeholder="Название (напр. Горчичный соус)" style="flex:1;min-width:180px">
+    <button class="ghost" id="import-text-btn" title="Вставить рецепт текстом">📋 Из текста</button>
   </div>
   <div id="ing-list"></div>
   <div class="row" style="margin-top:8px;flex-wrap:wrap">
@@ -178,18 +181,50 @@ const ALLOWED_NAMES = [
   </div>
 </div>
 
+<!-- Модалка импорта текста -->
+<div id="import-modal" class="modal-bg hidden">
+  <div class="modal">
+    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h2 style="margin:0">Рецепт из текста</h2>
+      <button class="ghost" id="import-close">✕</button>
+    </div>
+    <p class="muted" style="font-size:12px;margin:0 0 8px">
+      Вставьте название и ингредиенты. Понимает форматы вроде:<br>
+      <code>Горчичный соус</code><br>
+      <code>горчица 50 г</code><br>
+      <code>мёд 2 ст.л.</code><br>
+      <code>уксус — 30 мл</code>
+    </p>
+    <textarea id="recipe-text-input" placeholder="Горчичный соус&#10;горчица 50 г&#10;мёд 2 ст.л.&#10;уксус 30 мл"></textarea>
+    <div class="row" style="justify-content:flex-end;margin-top:12px">
+      <button class="ghost" id="import-cancel">Отмена</button>
+      <button id="import-apply">Разобрать и вставить</button>
+    </div>
+  </div>
+</div>
+
 <script>
 /* ============ UNITS ============ */
 const UNITS = {
-  'г':  { base:'g',  factor:1,   label:'г' },
-  'гр': { base:'g',  factor:1,   label:'г' },
-  'кг': { base:'g',  factor:1000,label:'кг' },
-  'мг': { base:'g',  factor:0.001,label:'мг' },
-  'мл': { base:'ml', factor:1,   label:'мл' },
-  'л':  { base:'ml', factor:1000,label:'л' },
-  'шт': { base:'pcs', factor:1,  label:'шт' },
-  'шт.':{ base:'pcs', factor:1,  label:'шт' },
+  'г':    { base:'g',  factor:1,    label:'г' },
+  'кг':   { base:'g',  factor:1000, label:'кг' },
+  'мг':   { base:'g',  factor:0.001,label:'мг' },
+  'мл':   { base:'ml', factor:1,    label:'мл' },
+  'л':    { base:'ml', factor:1000, label:'л' },
+  'шт':   { base:'pcs',factor:1,    label:'шт' },
+  'ч.л.': { base:'g',  factor:5,    label:'ч.л.' },
+  'ст.л.':{ base:'g',  factor:15,   label:'ст.л.' }
 };
+const UNIT_ALIASES = [
+  [/^(г|гр|грамм|грамма|граммов)\.?$/i, 'г'],
+  [/^(кг|килограмм|килограмма|килограммов)\.?$/i, 'кг'],
+  [/^(мг|миллиграмм|миллиграмма|миллиграммов)\.?$/i, 'мг'],
+  [/^(мл|миллилитр|миллилитра|миллилитров)\.?$/i, 'мл'],
+  [/^(л|литр|литра|литров)\.?$/i, 'л'],
+  [/^(шт|шт\.|штук|штука|штуки)\.?$/i, 'шт'],
+  [/^(ч\.?\s*л\.?|чайная\s+ложка|чайной\s+ложки|чайных\s+ложек)\.?$/i, 'ч.л.'],
+  [/^(ст\.?\s*л\.?|столовая\s+ложка|столовой\s+ложки|столовых\s+ложек)\.?$/i, 'ст.л.']
+];
 function normalizeQty(qty, unit){
   const u = UNITS[(unit||'').toLowerCase().trim()];
   if(!u) return { qty, base:null, displayUnit:unit };
@@ -205,6 +240,119 @@ function prettyQty(baseQty, base){
     return baseQty + ' мл';
   }
   return baseQty + ' шт';
+}
+function fmtNum(n){
+  const v = Math.round((Number(n)||0) * 100) / 100;
+  return String(v);
+}
+function formatQtyWithUnit(qty, unit){
+  return fmtNum(qty) + (unit ? ' ' + unit : '');
+}
+
+/* ============ ПАРСЕР ТЕКСТА ============ */
+function parseNumberToken(t){
+  t = t.replace(',', '.').trim();
+  if (t.includes('/')) {
+    const [a, b] = t.split('/').map(s => parseFloat(s));
+    if (!isNaN(a) && !isNaN(b) && b !== 0) return a / b;
+  }
+  const v = parseFloat(t);
+  return isNaN(v) ? null : v;
+}
+function matchUnit(text){
+  const t = text.trim().toLowerCase().replace(/\s+/g, ' ');
+  for (const [re, unit] of UNIT_ALIASES) {
+    if (re.test(t)) return unit;
+  }
+  return null;
+}
+function parseIngredientLine(raw){
+  let s = raw.trim();
+  if (!s) return null;
+  // убрать маркеры списка
+  s = s.replace(/^[-*•\s]+/, '').trim();
+  // нормализовать тире
+  s = s.replace(/[—–]/g, '-').replace(/\s+/g, ' ');
+  // найти число (включая дроби и запятую)
+  const numRe = /(\d+(?:[.,]\d+)?|\d+\s*\/\s*\d+)/;
+  const m = s.match(numRe);
+  if (!m) {
+    // нет числа — ингредиент "по вкусу" или что-то без количества
+    const name = s.replace(/[:;]+$/, '').trim();
+    return name ? { name, qty: 1, unit: 'шт' } : null;
+  }
+  const numStr = m[1];
+  const qty = parseNumberToken(numStr);
+  const before = s.slice(0, m.index).replace(/[-:;–—]+$/, '').trim();
+  const afterRaw = s.slice(m.index + m[0].length).trim();
+  // ищем единицу измерения в начале afterRaw
+  let unit = null, unitWords = 0;
+  if (afterRaw) {
+    const words = afterRaw.split(/\s+/);
+    for (let cnt = Math.min(3, words.length); cnt >= 1; cnt--) {
+      const cand = words.slice(0, cnt).join(' ');
+      const u = matchUnit(cand);
+      if (u) { unit = u; unitWords = cnt; break; }
+    }
+  }
+  let name;
+  if (unit && before) {
+    name = before;
+  } else if (unit && !before) {
+    // число в начале: название после единицы
+    const words = afterRaw.split(/\s+/);
+    name = words.slice(unitWords).join(' ').trim();
+  } else {
+    // единицы нет
+    name = before || afterRaw;
+    unit = 'шт';
+  }
+  name = name.replace(/^[-:;•\s]+|[-:;•\s]+$/g, '').trim();
+  if (!name) return null;
+  return { name, qty: qty == null ? 1 : qty, unit };
+}
+function parseRecipeText(text){
+  const lines = text.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+  let recipeName = '';
+  const ings = [];
+  const parts = [];
+  for (const line of lines) {
+    // Если строка содержит двоеточие и до него нет чисел с единицами — возможно название
+    if (line.includes(':')) {
+      const idx = line.indexOf(':');
+      const head = line.slice(0, idx).trim();
+      const tail = line.slice(idx + 1).trim();
+      const headHasIng = /\d/.test(head);
+      if (!headHasIng && head && !recipeName) {
+        recipeName = head.replace(/[:;]+$/, '').trim();
+        if (tail) {
+          // разбить хвост по запятым/точкам с запятой
+          tail.split(/[;,]\s*(?=[А-Яа-яЁёA-Za-z])/).forEach(p => parts.push(p.trim()));
+        }
+        continue;
+      }
+    }
+    // разбить строку по запятым/точкам с запятой, если после разделителя буква
+    line.split(/[;,]\s*(?=[А-Яа-яЁёA-Za-z])/).forEach(p => parts.push(p.trim()));
+  }
+  for (const p of parts) {
+    if (!p) continue;
+    const ing = parseIngredientLine(p);
+    if (ing) {
+      // если это первая строка и она без числа (уже обработано) — иначе добавляем
+      if (!recipeName && ings.length === 0 && !/\d/.test(p)) {
+        recipeName = p.replace(/[:;]+$/, '').trim();
+      } else {
+        ings.push(ing);
+      }
+    }
+  }
+  // Если название так и не нашли, но первая часть была без чисел — возьмём её
+  if (!recipeName && lines.length) {
+    const first = lines[0];
+    if (!/\d/.test(first)) recipeName = first.replace(/[:;]+$/, '').trim();
+  }
+  return { name: recipeName || 'Рецепт из текста', ings };
 }
 
 /* ============ ИМЕНА И ПРАВА ============ */
@@ -248,7 +396,6 @@ let state = (() => {
   return emptyState();
 })();
 
-// Миграция старого postResetHour из localStorage в state
 if (typeof state.postResetHour !== 'number') {
   const old = localStorage.getItem('jsonbox-post-reset-hour');
   state.postResetHour = old === null ? 0 : parseInt(old, 10) || 0;
@@ -284,17 +431,12 @@ function getPostCount(){
       return { count: 0, resetAt: nextResetTime(), hour: currentHour };
     }
     if (now >= data.resetAt) {
-      data.count = 0;
-      data.hour = currentHour;
-      data.resetAt = nextResetTime();
+      data.count = 0; data.hour = currentHour; data.resetAt = nextResetTime();
     } else if (data.hour !== currentHour) {
-      data.hour = currentHour;
-      data.resetAt = nextResetTime();
+      data.hour = currentHour; data.resetAt = nextResetTime();
     }
     return data;
-  } catch(e) {
-    return { count: 0, resetAt: nextResetTime(), hour: currentHour };
-  }
+  } catch(e) { return { count: 0, resetAt: nextResetTime(), hour: currentHour }; }
 }
 function incrementPostCount(){
   const data = getPostCount();
@@ -308,10 +450,8 @@ function updatePostCounterUI(){
   const el = document.getElementById('post-counter');
   if (!el) return;
   const data = getPostCount();
-  const left = Math.max(0, 1000 - data.count);
   const mins = Math.max(0, Math.ceil((data.resetAt - Date.now()) / 60000));
-  const hrs = Math.floor(mins / 60);
-  const rem = mins % 60;
+  const hrs = Math.floor(mins / 60), rem = mins % 60;
   const resetText = hrs > 0 ? `${hrs} ч ${rem} мин` : `${rem} мин`;
   const cls = data.count >= 1000 ? 'danger' : data.count >= 900 ? 'warn' : 'muted';
   el.className = cls;
@@ -579,8 +719,7 @@ function renderRecipes(){
   el.innerHTML = state.recipes.map(r => {
     const p = state.plan.find(p => p.recipeId === r.id);
     const ingsHtml = r.ings.map(i => {
-      const n = normalizeQty(i.qty, i.unit);
-      const qty = prettyQty(n.qty, n.base || 'pcs');
+      const qty = formatQtyWithUnit(i.qty, i.unit);
       const editTag = i.updatedBy
         ? `<span class="edit-attrib" title="изменил ${escapeHtml(i.updatedBy)}">✎ ${escapeHtml(i.updatedBy)}</span>`
         : '';
@@ -713,12 +852,14 @@ function ingRow(ing = { name:'', qty:1, unit:'', addedBy: null, updatedBy: null 
   if (ing.updatedBy && ing.updatedBy !== ing.addedBy) metaParts.push(`изменил ${ing.updatedBy}`);
   const metaHtml = metaParts.length
     ? `<div class="ing-meta">${metaParts.map(escapeHtml).join(' · ')}</div>` : '';
+  const unitOptions = Object.keys(UNITS);
+  if (ing.unit && !unitOptions.includes(ing.unit)) unitOptions.push(ing.unit);
   div.innerHTML = `
     <input class="ing-name" placeholder="Ингредиент" value="${escapeHtml(ing.name)}">
     <input class="ing-qty" type="number" step="any" min="0" placeholder="Кол-во" value="${ing.qty}">
     <select class="ing-unit">
       <option value="">ед.</option>
-      ${Object.keys(UNITS).map(u => `<option value="${u}" ${ing.unit===u?'selected':''}>${u}</option>`).join('')}
+      ${unitOptions.map(u => `<option value="${u}" ${ing.unit===u?'selected':''}>${u}</option>`).join('')}
     </select>
     <button class="ghost danger ing-del" title="Убрать">✕</button>
     ${metaHtml}`;
@@ -809,6 +950,43 @@ document.getElementById('cancel-edit-btn').onclick = () => {
   clearEditLock();
   touchPresence();
   render();
+};
+
+/* ============ ИМПОРТ ИЗ ТЕКСТА ============ */
+document.getElementById('import-text-btn').onclick = () => {
+  if (isLockedByOther()) return;
+  document.getElementById('recipe-text-input').value = '';
+  document.getElementById('import-modal').classList.remove('hidden');
+  setTimeout(() => document.getElementById('recipe-text-input').focus(), 50);
+};
+document.getElementById('import-close').onclick = () => {
+  document.getElementById('import-modal').classList.add('hidden');
+};
+document.getElementById('import-cancel').onclick = () => {
+  document.getElementById('import-modal').classList.add('hidden');
+};
+document.getElementById('import-apply').onclick = () => {
+  const text = document.getElementById('recipe-text-input').value.trim();
+  if (!text) { alert('Вставьте текст рецепта'); return; }
+  const parsed = parseRecipeText(text);
+  if (!parsed.ings.length) {
+    alert('Не удалось распознать ингредиенты. Проверьте формат.');
+    return;
+  }
+  document.getElementById('import-modal').classList.add('hidden');
+  resetForm();
+  document.getElementById('recipe-name').value = parsed.name;
+  const list = document.getElementById('ing-list');
+  list.innerHTML = '';
+  for (const ing of parsed.ings) {
+    list.appendChild(ingRow({ name: ing.name, qty: ing.qty, unit: ing.unit }));
+  }
+  editingRecipe = '__new__';
+  document.getElementById('form-title').textContent = 'Добавить рецепт';
+  document.getElementById('save-recipe').textContent = '💾 Сохранить рецепт';
+  refreshEditLock();
+  lockForm();
+  document.getElementById('add-recipe-panel').scrollIntoView({ behavior:'smooth', block:'start' });
 };
 
 /* ============ МОДАЛКА ИМЕНИ ============ */
