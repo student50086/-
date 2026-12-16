@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Список покупок</title>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#0f172a">
+<style>
+  :root{
+    --bg:#0f172a; --panel:#1e293b; --border:#334155;
+    --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8;
+    --good:#34d399; --warn:#fbbf24; --danger:#f87171;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+       background:var(--bg);color:var(--text);padding:24px;max-width:1000px;margin:0 auto}
+  h1{font-size:22px;margin:0}
+  h2{font-size:14px;margin:24px 0 8px;color:var(--muted);
+     text-transform:uppercase;letter-spacing:.5px}
+  .row{display:flex;gap:8px;align-items:center}
+  .panel{background:var(--panel);border:1px solid var(--border);
+         border-radius:10px;padding:12px;margin-bottom:12px}
+  input,select,button{font:inherit;background:#0f172a;border:1px solid var(--border);
+         color:var(--text);border-radius:6px;padding:8px 10px;outline:none;min-height:38px}
+  input:focus{border-color:var(--accent)}
+  input[type=number]{width:90px}
+  button{cursor:pointer;background:var(--accent);color:#0f172a;border:none;font-weight:600}
+  button.ghost{background:transparent;color:var(--text);border:1px solid var(--border);font-weight:400}
+  button.danger{color:var(--danger)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:8px;text-align:left;border-bottom:1px solid var(--border)}
+  th{color:var(--muted);font-weight:500;font-size:13px}
+  .num{text-align:right;font-variant-numeric:tabular-nums}
+  .ok{color:var(--good)} .warn{color:var(--warn)} .muted{color:var(--muted)} .danger{color:var(--danger)}
+  .recipe-card{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;
+       padding:10px;border:1px solid var(--border);border-radius:8px;
+       margin-bottom:8px;background:var(--panel);flex-wrap:wrap}
+  .recipe-card.active{border-color:var(--accent)}
+  .recipe-meta{font-size:12px;color:var(--muted);margin-top:2px}
+  .ing-row{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:6px;margin-bottom:10px}
+  .ing-meta{grid-column:1/-1;font-size:11px;color:var(--muted);margin-top:2px}
+  .hidden{display:none !important}
+  .locked{opacity:.55;pointer-events:none}
+  .badge{font-size:12px;padding:4px 10px;border-radius:999px;
+       background:#0f172a;border:1px solid var(--border);color:var(--muted);
+       cursor:pointer;user-select:none}
+  .badge.active{border-color:var(--accent);color:var(--accent)}
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.65);
+       display:flex;align-items:center;justify-content:center;padding:16px;z-index:1000}
+  .modal{background:var(--panel);border:1px solid var(--border);border-radius:10px;
+       padding:16px;max-width:500px;width:100%;max-height:90vh;overflow-y:auto}
+  .presence-item{display:flex;justify-content:space-between;align-items:center;
+       padding:8px 0;border-bottom:1px solid var(--border)}
+  .presence-item:last-child{border-bottom:none}
+  .presence-item .name{font-weight:500}
+  .edit-attrib{font-size:11px;color:var(--accent);margin-left:4px}
+  .tab-btn.active{background:var(--accent);color:#0f172a;font-weight:600}
+  @media (max-width:600px){
+    body{padding:12px}
+    .ing-row{grid-template-columns:1fr 70px 70px auto}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============== РАЗРЕШЁННЫЕ ИМЕНА ==============
+     Редактируйте этот массив. admin: true — может менять час сброса счётчика. -->
+<script>
+const ALLOWED_NAMES = [
+  { name: 'Вася', admin: true },
+  { name: 'Петя' },
+  { name: 'Маша' }
+];
+</script>
+
+<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+  <h1>🧾 Список покупок</h1>
+  <div class="row">
+    <span id="presence-badge" class="badge">👥 —</span>
+    <button id="settings-btn" class="ghost" title="Настройки">⚙️</button>
+  </div>
+</div>
+<div id="sync-status" class="muted" style="font-size:12px"></div>
+<div id="post-counter" class="muted" style="font-size:12px;margin-bottom:16px"></div>
+
+<div class="row" style="margin-bottom:8px">
+  <button class="ghost tab-btn active" data-tab="all">Все рецепты</button>
+  <button class="ghost tab-btn" data-tab="current">Текущий рецепт</button>
+</div>
+
+<h2>Что купить</h2>
+<div class="panel" id="plan"></div>
+
+<h2>Рецепты в плане</h2>
+<div id="recipes"></div>
+
+<h2 id="form-title">Добавить рецепт</h2>
+<div class="panel" id="add-recipe-panel">
+  <div id="lock-banner" class="hidden panel" style="background:#0f172a;border-color:var(--warn);color:var(--warn);margin-bottom:8px"></div>
+  <div class="row" style="margin-bottom:8px">
+    <input id="recipe-name" placeholder="Название (напр. Горчичный соус)" style="flex:1">
+  </div>
+  <div id="ing-list"></div>
+  <div class="row" style="margin-top:8px;flex-wrap:wrap">
+    <button class="ghost" id="add-ing-row">+ Ингредиент</button>
+    <button id="save-recipe">💾 Сохранить рецепт</button>
+    <button class="ghost" id="cancel-edit-btn">Отмена</button>
+  </div>
+</div>
+
+<h2>Резервная копия</h2>
+<div class="panel row" style="flex-wrap:wrap">
+  <button class="ghost" id="export-btn">⬇ Скачать JSON</button>
+  <label class="ghost" style="cursor:pointer;padding:8px 10px;border:1px solid var(--border);border-radius:6px;display:inline-block">
+    ⬆ Импорт <input type="file" id="import-input" accept=".json" style="display:none">
+  </label>
+  <button class="ghost" id="clear-plan-btn">Очистить план</button>
+</div>
+
+<!-- Модалка настроек -->
+<div id="settings-modal" class="modal-bg hidden">
+  <div class="modal">
+    <h2 style="margin-top:0">Подключение JsonBox</h2>
+    <p class="muted" style="font-size:13px">
+      Вставьте <b>полный api_key</b>, который выдаётся при регистрации на jsonbox.ru.
+      Ключ хранится только в вашем браузере.
+    </p>
+    <input id="api-key-input" placeholder="api_key" style="width:100%;margin-bottom:8px">
+    <div id="admin-settings">
+      <label style="display:block;margin-top:12px;font-size:13px">
+        Час сброса счётчика POST (по местному времени):
+        <select id="reset-hour-select" style="margin-left:8px">
+          <option value="0">00:00</option><option value="1">01:00</option>
+          <option value="2">02:00</option><option value="3">03:00</option>
+          <option value="4">04:00</option><option value="5">05:00</option>
+          <option value="6">06:00</option><option value="9">09:00</option>
+          <option value="12">12:00</option><option value="15">15:00</option>
+          <option value="18">18:00</option><option value="21">21:00</option>
+        </select>
+      </label>
+      <p class="muted" style="font-size:11px;margin:6px 0 0">
+        Меняется только администратором (флаг admin: true в списке имён).
+      </p>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px">
+      <button class="ghost" id="settings-cancel">Отмена</button>
+      <button id="settings-save">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модалка имени -->
+<div id="name-modal" class="modal-bg hidden">
+  <div class="modal">
+    <h2 style="margin-top:0">Как вас зовут?</h2>
+    <input id="name-input" placeholder="Ваше имя" style="width:100%;margin-bottom:8px">
+    <div id="name-error" class="muted" style="font-size:12px;color:var(--danger);min-height:16px"></div>
+    <div class="row" style="justify-content:flex-end">
+      <button id="name-submit">Войти</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модалка «Кто в списке» -->
+<div id="presence-modal" class="modal-bg hidden">
+  <div class="modal">
+    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h2 style="margin:0">Кто в списке</h2>
+      <button class="ghost" id="presence-close">✕</button>
+    </div>
+    <div id="presence-list"></div>
+    <div class="row" style="justify-content:space-between;margin-top:12px">
+      <div class="muted" style="font-size:12px">Вы: <b id="presence-me"></b></div>
+      <button class="ghost" id="change-name-btn">Сменить имя</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ UNITS ============ */
+const UNITS = {
+  'г':  { base:'g',  factor:1,   label:'г' },
+  'гр': { base:'g',  factor:1,   label:'г' },
+  'кг': { base:'g',  factor:1000,label:'кг' },
+  'мг': { base:'g',  factor:0.001,label:'мг' },
+  'мл': { base:'ml', factor:1,   label:'мл' },
+  'л':  { base:'ml', factor:1000,label:'л' },
+  'шт': { base:'pcs', factor:1,  label:'шт' },
+  'шт.':{ base:'pcs', factor:1,  label:'шт' },
+};
+function normalizeQty(qty, unit){
+  const u = UNITS[(unit||'').toLowerCase().trim()];
+  if(!u) return { qty, base:null, displayUnit:unit };
+  return { qty: qty * u.factor, base: u.base, displayUnit: u.label };
+}
+function prettyQty(baseQty, base){
+  if(base === 'g'){
+    if(baseQty >= 1000 && baseQty % 100 === 0) return (baseQty/1000) + ' кг';
+    return baseQty + ' г';
+  }
+  if(base === 'ml'){
+    if(baseQty >= 1000 && baseQty % 100 === 0) return (baseQty/1000) + ' л';
+    return baseQty + ' мл';
+  }
+  return baseQty + ' шт';
+}
+
+/* ============ ИМЕНА И ПРАВА ============ */
+const ALLOWED_NAME_STRINGS = ALLOWED_NAMES.map(u => u.name);
+function isAdmin(name){
+  const u = ALLOWED_NAMES.find(x => x.name === name);
+  return !!(u && u.admin);
+}
+
+/* ============ STATE ============ */
+const LS_STATE = 'shopping-list-v4';
+const LS_APIKEY = 'jsonbox-apikey';
+const LS_NAME = 'sl-name';
+const LS_POST_COUNT = 'jsonbox-post-count';
+const CLIENT_ID = sessionStorage.getItem('sl-client-id')
+  || (() => { const id = 'c-' + Math.random().toString(36).slice(2, 10);
+              sessionStorage.setItem('sl-client-id', id); return id; })();
+
+let currentName = localStorage.getItem(LS_NAME) || '';
+if (currentName && !ALLOWED_NAME_STRINGS.includes(currentName)) {
+  currentName = '';
+  localStorage.removeItem(LS_NAME);
+}
+
+function emptyState(){
+  return { recipes: [], plan: [], stock: {}, presence: {}, lastSeen: {},
+           lastRecipeId: null, postResetHour: 0, updatedAt: 0 };
+}
+let state = (() => {
+  try {
+    const raw = localStorage.getItem(LS_STATE);
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (s && s.recipes) {
+        if (!s.presence) s.presence = {};
+        if (!s.lastSeen) s.lastSeen = {};
+        return s;
+      }
+    }
+  } catch(e){}
+  return emptyState();
+})();
+
+// Миграция старого postResetHour из localStorage в state
+if (typeof state.postResetHour !== 'number') {
+  const old = localStorage.getItem('jsonbox-post-reset-hour');
+  state.postResetHour = old === null ? 0 : parseInt(old, 10) || 0;
+  localStorage.removeItem('jsonbox-post-reset-hour');
+}
+
+let apiKey = localStorage.getItem(LS_APIKEY) || '';
+let remoteLoaded = false;
+let pushTimer = null;
+let editingRecipe = null;
+let activeTab = 'all';
+
+/* ============ POST COUNTER ============ */
+function getPostResetHour(){
+  return (state && typeof state.postResetHour === 'number') ? state.postResetHour : 0;
+}
+function nextResetTime(){
+  const hour = getPostResetHour();
+  const now = new Date();
+  const next = new Date(now);
+  next.setHours(hour, 0, 0, 0);
+  if (next <= now) next.setDate(next.getDate() + 1);
+  return next.getTime();
+}
+function getPostCount(){
+  const currentHour = getPostResetHour();
+  const now = Date.now();
+  try {
+    const raw = localStorage.getItem(LS_POST_COUNT);
+    if (!raw) return { count: 0, resetAt: nextResetTime(), hour: currentHour };
+    const data = JSON.parse(raw);
+    if (typeof data.count !== 'number' || typeof data.resetAt !== 'number' || typeof data.hour !== 'number') {
+      return { count: 0, resetAt: nextResetTime(), hour: currentHour };
+    }
+    if (now >= data.resetAt) {
+      data.count = 0;
+      data.hour = currentHour;
+      data.resetAt = nextResetTime();
+    } else if (data.hour !== currentHour) {
+      data.hour = currentHour;
+      data.resetAt = nextResetTime();
+    }
+    return data;
+  } catch(e) {
+    return { count: 0, resetAt: nextResetTime(), hour: currentHour };
+  }
+}
+function incrementPostCount(){
+  const data = getPostCount();
+  data.count += 1;
+  data.resetAt = nextResetTime();
+  data.hour = getPostResetHour();
+  localStorage.setItem(LS_POST_COUNT, JSON.stringify(data));
+  updatePostCounterUI();
+}
+function updatePostCounterUI(){
+  const el = document.getElementById('post-counter');
+  if (!el) return;
+  const data = getPostCount();
+  const left = Math.max(0, 1000 - data.count);
+  const mins = Math.max(0, Math.ceil((data.resetAt - Date.now()) / 60000));
+  const hrs = Math.floor(mins / 60);
+  const rem = mins % 60;
+  const resetText = hrs > 0 ? `${hrs} ч ${rem} мин` : `${rem} мин`;
+  const cls = data.count >= 1000 ? 'danger' : data.count >= 900 ? 'warn' : 'muted';
+  el.className = cls;
+  el.textContent = `POST сегодня: ${data.count} / 1000 · до сброса: ${resetText}`;
+}
+
+/* ============ API ============ */
+const API_URL = 'https://jsonbox.ru/api.php';
+async function apiGet(){
+  if(!apiKey) return null;
+  const res = await fetch(`${API_URL}?action=get`, {
+    headers: { 'Authorization': `Bearer ${apiKey}` }
+  });
+  if(!res.ok) throw new Error('get failed ' + res.status);
+  const json = await res.json();
+  return json.data !== undefined ? json.data : json;
+}
+async function apiStore(data){
+  if(!apiKey) return;
+  const res = await fetch(`${API_URL}?action=store`, {
+    method:'POST',
+    headers:{ 'Content-Type':'application/json', 'Authorization': `Bearer ${apiKey}` },
+    body: JSON.stringify({ data })
+  });
+  if(!res.ok) throw new Error('store failed ' + res.status);
+  incrementPostCount();
+}
+
+/* ============ SYNC ============ */
+let syncing = false;
+async function syncFromServer(force=false){
+  if(!apiKey || syncing) return;
+  syncing = true;
+  try {
+    const remote = await apiGet();
+    if(!remote){ remoteLoaded = true; return; }
+    if(force || (remote.updatedAt || 0) > (state.updatedAt || 0)){
+      state = mergeState(remote, state);
+      localStorage.setItem(LS_STATE, JSON.stringify(state));
+      render();
+    }
+    remoteLoaded = true;
+  } catch(e){
+    console.warn('sync error', e);
+    setSyncStatus('⚠️ Нет связи с JsonBox: ' + e.message);
+  } finally { syncing = false; }
+}
+function mergeState(remote, local){
+  const base = (remote.updatedAt || 0) >= (local.updatedAt || 0) ? remote : local;
+  const merged = JSON.parse(JSON.stringify(base));
+  const now = Date.now();
+  merged.presence = {};
+  for (const [k, v] of Object.entries({...(remote.presence||{}), ...(local.presence||{})})) {
+    if (v && (now - v.ts) < 15000) {
+      const existing = merged.presence[k];
+      if (!existing || v.ts > existing.ts) merged.presence[k] = v;
+    }
+  }
+  merged.lastSeen = {};
+  for (const [k, v] of Object.entries({...(remote.lastSeen||{}), ...(local.lastSeen||{})})) {
+    merged.lastSeen[k] = Math.max(merged.lastSeen[k] || 0, v);
+  }
+  if (!merged.lastRecipeId && local.lastRecipeId) merged.lastRecipeId = local.lastRecipeId;
+  if (typeof merged.postResetHour !== 'number') {
+    merged.postResetHour = (local.postResetHour ?? remote.postResetHour ?? 0);
+  }
+  return merged;
+}
+function schedulePush(){
+  if(!apiKey) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(async () => {
+    try { await apiStore(state); }
+    catch(e){ console.warn('push error', e); setSyncStatus('⚠️ Не удалось сохранить: ' + e.message); }
+  }, 800);
+}
+function save(){
+  state.updatedAt = Date.now();
+  localStorage.setItem(LS_STATE, JSON.stringify(state));
+  schedulePush();
+}
+function commit(){ save(); render(); }
+
+/* ============ PRESENCE ============ */
+function touchPresence(){
+  if(!apiKey || !currentName) return;
+  const prev = state.presence[CLIENT_ID] || {};
+  const now = Date.now();
+  const stillEditing = prev.editingRecipe && (prev.editingUntil || 0) > now;
+  state.presence[CLIENT_ID] = {
+    name: currentName, ts: now,
+    editingRecipe: stillEditing ? prev.editingRecipe : null,
+    editingUntil: stillEditing ? prev.editingUntil : null
+  };
+  state.lastSeen[currentName] = now;
+  for (const [k, v] of Object.entries(state.presence)) {
+    if (now - v.ts > 15000) delete state.presence[k];
+  }
+  schedulePush();
+  updatePresenceUI();
+  renderPresenceModal();
+  lockForm();
+}
+function refreshEditLock(){
+  if(!currentName || !apiKey) return;
+  state.presence[CLIENT_ID] = {
+    name: currentName, ts: Date.now(),
+    editingRecipe: editingRecipe, editingUntil: Date.now() + 30000
+  };
+  schedulePush();
+}
+function clearEditLock(){
+  if(!state.presence[CLIENT_ID]) return;
+  delete state.presence[CLIENT_ID].editingRecipe;
+  delete state.presence[CLIENT_ID].editingUntil;
+  schedulePush();
+}
+function isLockedByOther(){
+  const now = Date.now();
+  for (const [id, v] of Object.entries(state.presence)) {
+    if (id !== CLIENT_ID && v.editingRecipe && (v.editingUntil || 0) > now && v.name !== currentName) {
+      return v;
+    }
+  }
+  return null;
+}
+function updatePresenceUI(){
+  const badge = document.getElementById('presence-badge');
+  const now = Date.now();
+  const onlineNames = [...new Set(
+    Object.values(state.presence)
+      .filter(v => (now - v.ts) < 15000)
+      .map(v => v.name)
+  )];
+  const others = onlineNames.filter(n => n !== currentName);
+  if (currentName) {
+    if (others.length === 0) {
+      badge.textContent = `👥 ${currentName}`;
+      badge.classList.remove('active');
+    } else {
+      const shown = others.slice(0, 2).join(', ');
+      const extra = others.length > 2 ? ` +${others.length - 2}` : '';
+      badge.textContent = `👥 ${currentName} · ${shown}${extra}`;
+      badge.classList.add('active');
+    }
+  } else {
+    badge.textContent = '👥 —';
+    badge.classList.remove('active');
+  }
+}
+function lockForm(){
+  const lock = isLockedByOther();
+  const panel = document.getElementById('add-recipe-panel');
+  const banner = document.getElementById('lock-banner');
+  if (lock) {
+    panel.classList.add('locked');
+    banner.classList.remove('hidden');
+    banner.textContent = `🔒 Сейчас рецепт вносит ${lock.name}. Подождите…`;
+  } else {
+    panel.classList.remove('locked');
+    banner.classList.add('hidden');
+  }
+}
+
+/* ============ АГРЕГАЦИЯ ============ */
+function aggregateAll(){
+  const map = new Map();
+  for (const p of state.plan) {
+    const r = state.recipes.find(x => x.id === p.recipeId);
+    if (!r) continue;
+    for (const ing of r.ings) {
+      const name = (ing.name || '').trim();
+      if (!name) continue;
+      const n = normalizeQty(ing.qty, ing.unit);
+      const base = n.base || 'pcs';
+      const k = name.toLowerCase() + '|' + base;
+      if (!map.has(k)) map.set(k, { key:k, name, base, need:0 });
+      map.get(k).need += n.qty * (p.servings || 1);
+    }
+  }
+  return [...map.values()].map(v => {
+    const have = state.stock[v.key] || 0;
+    return { ...v, have, buy: Math.max(0, v.need - have) };
+  }).sort((a,b) => a.name.localeCompare(b.name, 'ru'));
+}
+function aggregateCurrent(){
+  const r = state.recipes.find(x => x.id === state.lastRecipeId);
+  if (!r) return [];
+  const map = new Map();
+  for (const ing of r.ings) {
+    const name = (ing.name || '').trim();
+    if (!name) continue;
+    const n = normalizeQty(ing.qty, ing.unit);
+    const base = n.base || 'pcs';
+    const k = name.toLowerCase() + '|' + base;
+    if (!map.has(k)) map.set(k, { key:k, name, base, need:0 });
+    map.get(k).need += n.qty;
+  }
+  return [...map.values()].map(v => {
+    const have = state.stock[v.key] || 0;
+    return { ...v, have, buy: Math.max(0, v.need - have) };
+  }).sort((a,b) => a.name.localeCompare(b.name, 'ru'));
+}
+function aggregateForTab(){
+  return activeTab === 'current' ? aggregateCurrent() : aggregateAll();
+}
+
+/* ============ РЕНДЕР ============ */
+function render(){
+  renderPlan();
+  renderRecipes();
+  lockForm();
+  updatePresenceUI();
+  renderPresenceModal();
+  updatePostCounterUI();
+}
+function renderPlan(){
+  const el = document.getElementById('plan');
+  const rows = aggregateForTab();
+  if (!rows.length) {
+    const msg = activeTab === 'current'
+      ? 'Текущий рецепт не выбран. Сохраните или отредактируйте рецепт — он появится здесь.'
+      : 'Пока ничего не выбрано. Добавьте рецепты в план ниже.';
+    el.innerHTML = `<p class="muted">${msg}</p>`;
+    return;
+  }
+  el.innerHTML = `
+    <table>
+      <thead><tr>
+        <th>Ингредиент</th><th class="num">Нужно</th>
+        <th class="num">Есть дома</th><th class="num">Купить</th>
+      </tr></thead>
+      <tbody>
+      ${rows.map(r => `
+        <tr data-key="${escapeHtml(r.key)}" data-need="${r.need}" data-base="${r.base}">
+          <td>${escapeHtml(r.name)}</td>
+          <td class="num">${prettyQty(r.need, r.base)}</td>
+          <td class="num"><input type="number" step="any" min="0" value="${r.have}" data-stock></td>
+          <td class="num buy-cell ${r.buy > 0 ? 'warn' : 'ok'}">${prettyQty(r.buy, r.base)}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+  el.querySelectorAll('input[data-stock]').forEach(inp =>
+    inp.addEventListener('input', onStockInput));
+}
+function onStockInput(e){
+  const tr = e.target.closest('tr');
+  const key = tr.dataset.key;
+  const val = parseFloat(e.target.value) || 0;
+  state.stock[key] = val;
+  const need = parseFloat(tr.dataset.need) || 0;
+  const base = tr.dataset.base;
+  const buy = Math.max(0, need - val);
+  const cell = tr.querySelector('.buy-cell');
+  cell.textContent = prettyQty(buy, base);
+  cell.className = 'num buy-cell ' + (buy > 0 ? 'warn' : 'ok');
+  save();
+}
+function renderRecipes(){
+  const el = document.getElementById('recipes');
+  if (!state.recipes.length) {
+    el.innerHTML = '<p class="muted">Рецептов пока нет — добавьте первый ниже.</p>';
+    return;
+  }
+  el.innerHTML = state.recipes.map(r => {
+    const p = state.plan.find(p => p.recipeId === r.id);
+    const ingsHtml = r.ings.map(i => {
+      const n = normalizeQty(i.qty, i.unit);
+      const qty = prettyQty(n.qty, n.base || 'pcs');
+      const editTag = i.updatedBy
+        ? `<span class="edit-attrib" title="изменил ${escapeHtml(i.updatedBy)}">✎ ${escapeHtml(i.updatedBy)}</span>`
+        : '';
+      return `${escapeHtml(i.name)} ${qty}${editTag}`;
+    }).join(' · ');
+    const metaParts = [];
+    if (r.createdBy) metaParts.push(`создал ${escapeHtml(r.createdBy)}`);
+    if (r.updatedBy && r.updatedBy !== r.createdBy) metaParts.push(`изменил ${escapeHtml(r.updatedBy)}`);
+    const meta = metaParts.join(' · ');
+    return `
+      <div class="recipe-card ${p ? 'active' : ''}" data-id="${r.id}">
+        <div style="flex:1;min-width:200px">
+          <strong>${escapeHtml(r.name)}</strong>
+          <div class="recipe-meta">${meta}</div>
+          <div class="muted" style="font-size:12px;overflow:hidden;
+               text-overflow:ellipsis;white-space:nowrap">${ingsHtml}</div>
+        </div>
+        <div class="row" style="flex-shrink:0;flex-wrap:wrap">
+          ${p ? `
+            <input type="number" step="0.5" min="0.5" value="${p.servings}"
+                   style="width:70px" data-servings title="Порции / множитель">
+            <button class="ghost" data-remove-plan>Убрать</button>
+          ` : `<button data-add-plan>+ В план</button>`}
+          <button class="ghost" data-edit-recipe title="Редактировать">✎</button>
+          <button class="ghost danger" data-delete-recipe title="Удалить рецепт">✕</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+/* ============ ОБРАБОТЧИКИ ============ */
+document.getElementById('recipes').addEventListener('click', e => {
+  const card = e.target.closest('.recipe-card');
+  if (!card) return;
+  const id = card.dataset.id;
+  if (e.target.matches('[data-add-plan]')) {
+    if (!state.plan.some(p => p.recipeId === id))
+      state.plan.push({ recipeId: id, servings: 1 });
+    commit();
+  } else if (e.target.matches('[data-remove-plan]')) {
+    state.plan = state.plan.filter(p => p.recipeId !== id);
+    commit();
+  } else if (e.target.matches('[data-edit-recipe]')) {
+    if (!currentName) return;
+    if (isLockedByOther()) return;
+    startEditing(id);
+  } else if (e.target.matches('[data-delete-recipe]')) {
+    requestDeleteRecipe(id);
+  }
+});
+document.getElementById('recipes').addEventListener('change', e => {
+  if (e.target.matches('[data-servings]')) {
+    const card = e.target.closest('.recipe-card');
+    const p = state.plan.find(p => p.recipeId === card.dataset.id);
+    if (p) {
+      p.servings = Math.max(0.5, parseFloat(e.target.value) || 1);
+      commit();
+    }
+  }
+});
+
+/* ============ УДАЛЕНИЕ ============ */
+function requestDeleteRecipe(id){
+  const r = state.recipes.find(x => x.id === id);
+  if (!r) return;
+  const owner = r.createdBy || null;
+  const isOwn = owner === currentName;
+  if (isOwn) {
+    if (!confirm(`Удалить рецепт «${r.name}»?\n\nЕго автор — вы. Действие необратимо.`)) return;
+  } else {
+    const ownerText = owner ? `добавлен ${owner}` : 'автор не указан';
+    const answer = prompt(
+      `Рецепт «${r.name}» ${ownerText}.\n\n` +
+      `Это не ваш рецепт. Чтобы удалить, введите название рецепта:\n«${r.name}»`
+    );
+    if (answer !== r.name) {
+      if (answer !== null) alert('Название не совпало — рецепт не удалён.');
+      return;
+    }
+  }
+  state.recipes = state.recipes.filter(x => x.id !== id);
+  state.plan = state.plan.filter(p => p.recipeId !== id);
+  if (editingRecipe === id) {
+    editingRecipe = null;
+    resetForm();
+    clearEditLock();
+  }
+  commit();
+}
+
+/* ============ РЕДАКТИРОВАНИЕ ============ */
+function startEditing(id){
+  const r = state.recipes.find(x => x.id === id);
+  if (!r) return;
+  editingRecipe = id;
+  document.getElementById('recipe-name').value = r.name;
+  const list = document.getElementById('ing-list');
+  list.innerHTML = '';
+  for (const ing of r.ings) {
+    list.appendChild(ingRow({
+      name: ing.name, qty: ing.qty, unit: ing.unit,
+      addedBy: ing.addedBy, updatedBy: ing.updatedBy
+    }));
+  }
+  if (!r.ings.length) list.appendChild(ingRow());
+  document.getElementById('form-title').textContent = `Редактирование: ${r.name}`;
+  document.getElementById('save-recipe').textContent = '💾 Сохранить изменения';
+  refreshEditLock();
+  lockForm();
+  document.getElementById('add-recipe-panel').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+function resetForm(){
+  document.getElementById('recipe-name').value = '';
+  const list = document.getElementById('ing-list');
+  list.innerHTML = '';
+  list.appendChild(ingRow());
+  document.getElementById('form-title').textContent = 'Добавить рецепт';
+  document.getElementById('save-recipe').textContent = '💾 Сохранить рецепт';
+  editingRecipe = null;
+}
+
+/* ============ ФОРМА ============ */
+function ingRow(ing = { name:'', qty:1, unit:'', addedBy: null, updatedBy: null }){
+  const div = document.createElement('div');
+  div.className = 'ing-row';
+  div.dataset.addedBy = ing.addedBy || '';
+  div.dataset.updatedBy = ing.updatedBy || '';
+  const metaParts = [];
+  if (ing.addedBy) metaParts.push(`добавил ${ing.addedBy}`);
+  if (ing.updatedBy && ing.updatedBy !== ing.addedBy) metaParts.push(`изменил ${ing.updatedBy}`);
+  const metaHtml = metaParts.length
+    ? `<div class="ing-meta">${metaParts.map(escapeHtml).join(' · ')}</div>` : '';
+  div.innerHTML = `
+    <input class="ing-name" placeholder="Ингредиент" value="${escapeHtml(ing.name)}">
+    <input class="ing-qty" type="number" step="any" min="0" placeholder="Кол-во" value="${ing.qty}">
+    <select class="ing-unit">
+      <option value="">ед.</option>
+      ${Object.keys(UNITS).map(u => `<option value="${u}" ${ing.unit===u?'selected':''}>${u}</option>`).join('')}
+    </select>
+    <button class="ghost danger ing-del" title="Убрать">✕</button>
+    ${metaHtml}`;
+  div.querySelector('.ing-del').addEventListener('click', () => div.remove());
+  return div;
+}
+document.getElementById('add-ing-row').onclick = () => {
+  if (isLockedByOther()) return;
+  if (!editingRecipe) editingRecipe = '__new__';
+  document.getElementById('ing-list').appendChild(ingRow());
+  refreshEditLock();
+};
+document.getElementById('add-recipe-panel').addEventListener('input', (e) => {
+  if (!currentName) return;
+  if (!e.target.matches('input, select, textarea')) return;
+  const lock = isLockedByOther();
+  if (lock) { e.target.blur(); lockForm(); return; }
+  if (!editingRecipe) editingRecipe = '__new__';
+  refreshEditLock();
+  lockForm();
+});
+document.getElementById('add-recipe-panel').addEventListener('focusin', (e) => {
+  if (!currentName) return;
+  if (!e.target.matches('input, select, textarea')) return;
+  if (isLockedByOther()) { e.target.blur(); lockForm(); return; }
+  if (!editingRecipe) editingRecipe = '__new__';
+  refreshEditLock();
+  lockForm();
+});
+document.getElementById('save-recipe').onclick = () => {
+  if (!currentName) { alert('Сначала представьтесь'); return; }
+  if (isLockedByOther()) { alert('Сейчас рецепт вносит другой пользователь'); return; }
+  const name = document.getElementById('recipe-name').value.trim();
+  if (!name) { alert('Введите название рецепта'); return; }
+  const rows = [...document.querySelectorAll('#ing-list .ing-row')];
+  const ingsInput = rows.map(row => ({
+    name: row.querySelector('.ing-name').value.trim(),
+    qty: parseFloat(row.querySelector('.ing-qty').value) || 0,
+    unit: row.querySelector('.ing-unit').value,
+    _oldAddedBy: row.dataset.addedBy || null,
+    _oldUpdatedBy: row.dataset.updatedBy || null
+  })).filter(i => i.name);
+  if (!ingsInput.length) { alert('Добавьте хотя бы один ингредиент'); return; }
+
+  if (editingRecipe && editingRecipe !== '__new__') {
+    const idx = state.recipes.findIndex(r => r.id === editingRecipe);
+    if (idx < 0) { alert('Рецепт не найден'); resetForm(); return; }
+    const old = state.recipes[idx];
+    const oldByKey = Object.fromEntries(old.ings.map(i => [i.name.toLowerCase(), i]));
+    const newIngs = ingsInput.map(i => {
+      const oldIng = oldByKey[i.name.toLowerCase()];
+      const base = { name: i.name, qty: i.qty, unit: i.unit };
+      if (!oldIng) return { ...base, addedBy: currentName, addedAt: Date.now() };
+      const changed = oldIng.qty !== i.qty || oldIng.unit !== i.unit;
+      if (changed) {
+        return { ...base,
+          addedBy: oldIng.addedBy || i._oldAddedBy || null,
+          addedAt: oldIng.addedAt || null,
+          updatedBy: currentName, updatedAt: Date.now() };
+      }
+      return { ...base, addedBy: oldIng.addedBy, addedAt: oldIng.addedAt,
+               updatedBy: oldIng.updatedBy, updatedAt: oldIng.updatedAt };
+    });
+    state.recipes[idx] = { ...old, name, ings: newIngs,
+      updatedBy: currentName, updatedAt: Date.now(),
+      createdBy: old.createdBy || currentName,
+      createdAt: old.createdAt || Date.now() };
+    state.lastRecipeId = editingRecipe;
+  } else {
+    const newId = uid();
+    state.recipes.push({
+      id: newId, name,
+      ings: ingsInput.map(i => ({
+        name: i.name, qty: i.qty, unit: i.unit,
+        addedBy: currentName, addedAt: Date.now()
+      })),
+      createdBy: currentName, createdAt: Date.now()
+    });
+    state.lastRecipeId = newId;
+  }
+  resetForm();
+  clearEditLock();
+  commit();
+  touchPresence();
+};
+document.getElementById('cancel-edit-btn').onclick = () => {
+  resetForm();
+  clearEditLock();
+  touchPresence();
+  render();
+};
+
+/* ============ МОДАЛКА ИМЕНИ ============ */
+function openNameModal(){
+  document.getElementById('name-modal').classList.remove('hidden');
+  document.getElementById('name-input').value = currentName || '';
+  document.getElementById('name-error').textContent = '';
+  setTimeout(() => document.getElementById('name-input').focus(), 50);
+}
+function closeNameModal(){
+  document.getElementById('name-modal').classList.add('hidden');
+}
+document.getElementById('name-submit').onclick = submitName;
+document.getElementById('name-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') submitName();
+});
+function submitName(){
+  const val = document.getElementById('name-input').value.trim();
+  if (!val) { document.getElementById('name-error').textContent = 'Введите имя'; return; }
+  if (!ALLOWED_NAME_STRINGS.includes(val)) {
+    document.getElementById('name-error').textContent = 'Неверное имя';
+    return;
+  }
+  currentName = val;
+  localStorage.setItem(LS_NAME, currentName);
+  closeNameModal();
+  render();
+  touchPresence();
+}
+
+/* ============ МОДАЛКА PRESENCE ============ */
+document.getElementById('presence-badge').onclick = () => {
+  document.getElementById('presence-modal').classList.remove('hidden');
+  renderPresenceModal();
+};
+document.getElementById('presence-close').onclick = () => {
+  document.getElementById('presence-modal').classList.add('hidden');
+};
+document.getElementById('change-name-btn').onclick = () => {
+  document.getElementById('presence-modal').classList.add('hidden');
+  openNameModal();
+};
+function humanAgo(ts){
+  const diff = Date.now() - ts;
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'только что';
+  if (mins < 60) return `${mins} мин назад`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} ч назад`;
+  return `${Math.floor(hrs / 24)} дн назад`;
+}
+function renderPresenceModal(){
+  const modal = document.getElementById('presence-modal');
+  if (modal.classList.contains('hidden')) return;
+  document.getElementById('presence-me').textContent = currentName || '—';
+  const now = Date.now();
+  const list = document.getElementById('presence-list');
+  const items = [];
+  for (const name of ALLOWED_NAME_STRINGS) {
+    const presences = Object.values(state.presence || {}).filter(p => p.name === name);
+    const fresh = presences.find(p => now - p.ts < 15000);
+    const lastSeen = (state.lastSeen || {})[name] || 0;
+    let status = '', cls = 'muted';
+    if (fresh) {
+      const editing = fresh.editingRecipe && (fresh.editingUntil || 0) > now;
+      if (editing) { status = '✏️ вносит изменения'; cls = 'warn'; }
+      else { status = '● онлайн'; cls = 'ok'; }
+    } else if (lastSeen) status = humanAgo(lastSeen);
+    else status = 'ещё не заходил(а)';
+    const youTag = name === currentName ? ' <span class="muted">(это вы)</span>' : '';
+    const adminTag = isAdmin(name) ? ' <span class="muted">· админ</span>' : '';
+    items.push(`
+      <div class="presence-item">
+        <span class="name">${escapeHtml(name)}${youTag}${adminTag}</span>
+        <span class="${cls}" style="font-size:12px">${status}</span>
+      </div>`);
+  }
+  list.innerHTML = items.join('');
+}
+
+/* ============ НАСТРОЙКИ ============ */
+document.getElementById('settings-btn').onclick = () => {
+  document.getElementById('api-key-input').value = apiKey;
+  document.getElementById('reset-hour-select').value = getPostResetHour();
+  document.getElementById('admin-settings').classList.toggle('hidden', !isAdmin(currentName));
+  document.getElementById('settings-modal').classList.remove('hidden');
+};
+document.getElementById('settings-cancel').onclick = () => {
+  document.getElementById('settings-modal').classList.add('hidden');
+};
+document.getElementById('settings-save').onclick = async () => {
+  const key = document.getElementById('api-key-input').value.trim();
+  if (!key) { alert('Введите api_key'); return; }
+  apiKey = key;
+  localStorage.setItem(LS_APIKEY, apiKey);
+  document.getElementById('settings-modal').classList.add('hidden');
+  remoteLoaded = false;
+  await syncFromServer(true);
+  setSyncStatus('✅ JsonBox подключён. Синхронизация каждые 2 сек.');
+  touchPresence();
+};
+document.getElementById('reset-hour-select').addEventListener('change', e => {
+  if (!isAdmin(currentName)) {
+    alert('Только администратор может менять этот параметр');
+    e.target.value = getPostResetHour();
+    return;
+  }
+  state.postResetHour = parseInt(e.target.value, 10) || 0;
+  const data = getPostCount();
+  data.resetAt = nextResetTime();
+  localStorage.setItem(LS_POST_COUNT, JSON.stringify(data));
+  updatePostCounterUI();
+  commit();
+});
+
+/* ============ СТАТУС ============ */
+function setSyncStatus(msg){
+  document.getElementById('sync-status').textContent = msg;
+}
+function updateSyncStatus(){
+  if (!apiKey) {
+    setSyncStatus('⚙️ Нажмите ⚙️ и вставьте api_key от jsonbox.ru, чтобы включить синхронизацию.');
+  } else if (!remoteLoaded) {
+    setSyncStatus('⏳ Подключаемся к JsonBox…');
+  } else {
+    setSyncStatus('☁️ JsonBox · синхронизация каждые 2 сек');
+  }
+}
+
+/* ============ BACKUP ============ */
+document.getElementById('export-btn').onclick = () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type:'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'shopping-list.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+document.getElementById('import-input').onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!data.recipes) throw new Error('bad');
+    state = data;
+    if (!state.presence) state.presence = {};
+    if (!state.lastSeen) state.lastSeen = {};
+    if (typeof state.postResetHour !== 'number') state.postResetHour = 0;
+    state.updatedAt = Date.now();
+    commit();
+  } catch(err) { alert('Не удалось импортировать файл'); }
+  e.target.value = '';
+};
+document.getElementById('clear-plan-btn').onclick = () => {
+  if (!state.plan.length) return;
+  if (!confirm('Убрать все рецепты из плана? Рецепты сохранятся, план очистится.')) return;
+  state.plan = [];
+  commit();
+};
+
+/* ============ ТАБЫ ============ */
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeTab = btn.dataset.tab;
+    renderPlan();
+  });
+});
+
+/* ============ INIT ============ */
+function uid(){
+  return (crypto.randomUUID ? crypto.randomUUID()
+          : 'id-' + Math.random().toString(36).slice(2) + Date.now());
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+document.getElementById('ing-list').appendChild(ingRow());
+render();
+updateSyncStatus();
+
+if (apiKey) syncFromServer(true).then(() => updateSyncStatus());
+if (!currentName) openNameModal(); else touchPresence();
+
+setInterval(async () => {
+  if (!apiKey) return;
+  await syncFromServer(false);
+  touchPresence();
+}, 2000);
+setInterval(updatePostCounterUI, 60000);
+
+window.addEventListener('beforeunload', () => {
+  if (!apiKey || !currentName) return;
+  delete state.presence[CLIENT_ID];
+  fetch(`${API_URL}?action=store`, {
+    method:'POST',
+    headers:{ 'Content-Type':'application/json', 'Authorization': `Bearer ${apiKey}` },
+    body: JSON.stringify({ data: state }),
+    keepalive: true
+  }).catch(()=>{});
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+}
+</script>
+</body>
+</html>
