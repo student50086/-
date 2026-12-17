@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Нейросети для своих — 7 шагов</title>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#0f172a">
+<style>
+  :root{
+    --bg:#0f172a; --panel:#1e293b; --border:#334155;
+    --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8;
+    --good:#34d399; --warn:#fbbf24; --danger:#f87171;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:var(--bg); color:var(--text);
+    padding:16px 16px 80px;
+    max-width:820px; margin:0 auto;
+    font-size:18px; line-height:1.6;
+  }
+  h1{font-size:24px; margin:0}
+  h2{font-size:20px; margin:0 0 8px}
+  h3{font-size:17px; margin:16px 0 6px; color:var(--text)}
+  p{margin:8px 0}
+  a{color:var(--accent)}
+  .top-bar{
+    display:flex; justify-content:space-between; align-items:center; gap:12px;
+    margin-bottom:12px; flex-wrap:wrap;
+  }
+  .back-link{
+    color:var(--muted); text-decoration:none; font-size:15px;
+    padding:8px 12px; border:1px solid var(--border); border-radius:8px;
+  }
+  .back-link:active{background:var(--panel)}
+  .sticky-progress{
+    position:sticky; top:0; z-index:50;
+    background:rgba(15,23,42,.96);
+    backdrop-filter:blur(6px);
+    padding:10px 0 12px;
+    border-bottom:1px solid var(--border);
+    margin:0 -16px 20px;
+    padding-left:16px; padding-right:16px;
+  }
+  .progress-label{
+    display:flex; justify-content:space-between; align-items:center;
+    font-size:14px; color:var(--muted); margin-bottom:6px;
+  }
+  .progress-track{
+    height:10px; background:#1e293b; border-radius:999px; overflow:hidden;
+    border:1px solid var(--border);
+  }
+  .progress-fill{
+    height:100%; width:0%; background:var(--accent);
+    transition:width .3s ease;
+  }
+  .intro-card, .step-card, .final-card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:18px;
+    margin-bottom:18px;
+  }
+  .intro-card{border-color:var(--accent)}
+  .step-card.done{border-color:var(--good)}
+  .step-head{
+    display:flex; align-items:flex-start; gap:12px; margin-bottom:10px;
+  }
+  .step-num{
+    flex-shrink:0;
+    width:40px; height:40px;
+    border-radius:50%;
+    background:#0f172a;
+    border:2px solid var(--accent);
+    color:var(--accent);
+    display:flex; align-items:center; justify-content:center;
+    font-weight:700; font-size:18px;
+  }
+  .step-card.done .step-num{
+    background:var(--good); border-color:var(--good); color:#0f172a;
+  }
+  .step-title{font-size:20px; font-weight:700; padding-top:6px}
+  .muted{color:var(--muted)}
+  .small{font-size:15px}
+  .box{
+    background:#0f172a; border:1px solid var(--border);
+    border-radius:10px; padding:12px; margin:10px 0;
+  }
+  .box-good{border-color:var(--good)}
+  .box-warn{border-color:var(--warn)}
+  .box-danger{border-color:var(--danger)}
+  .copy-box{
+    display:flex; flex-direction:column; gap:8px;
+    background:#0f172a; border:1px solid var(--border);
+    border-radius:10px; padding:12px; margin:10px 0;
+  }
+  .copy-text{
+    font-size:16px; white-space:pre-wrap; word-break:break-word;
+  }
+  .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+  .btn, button{
+    font:inherit; font-weight:600;
+    min-height:48px; padding:10px 16px;
+    border-radius:10px; border:none; cursor:pointer;
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    text-decoration:none;
+  }
+  .btn-primary, .btn-open{
+    background:var(--accent); color:#0f172a;
+  }
+  .btn-ghost{
+    background:transparent; color:var(--text);
+    border:1px solid var(--border);
+  }
+  .btn-done{
+    background:transparent; color:var(--good);
+    border:1px solid var(--good);
+  }
+  .btn-done[disabled]{
+    background:rgba(52,211,153,.12); color:var(--good);
+    border-color:var(--good); opacity:1; cursor:default;
+  }
+  .step-footer{
+    margin-top:14px; padding-top:12px;
+    border-top:1px solid var(--border);
+    display:flex; justify-content:flex-end;
+  }
+  textarea, input, select{
+    width:100%; font:inherit;
+    background:#0f172a; color:var(--text);
+    border:1px solid var(--border); border-radius:10px;
+    padding:10px 12px; outline:none;
+  }
+  textarea:focus, input:focus, select:focus{border-color:var(--accent)}
+  textarea{resize:vertical; min-height:54px}
+  #builder-preview{
+    background:#020617; color:var(--text);
+    font-family:inherit; line-height:1.5;
+  }
+  label.field-label{
+    display:block; font-size:15px; color:var(--muted);
+    margin:10px 0 4px;
+  }
+  .example-pill{
+    display:inline-block; padding:2px 8px; border-radius:999px;
+    background:#0f172a; border:1px solid var(--border);
+    font-size:13px; color:var(--muted); margin-bottom:6px;
+  }
+  .scenario-group-title{
+    font-size:17px; margin:16px 0 6px; color:var(--accent);
+  }
+  .toast{
+    position:fixed; left:50%; bottom:24px; transform:translateX(-50%) translateY(20px);
+    background:var(--good); color:#0f172a;
+    padding:12px 18px; border-radius:12px;
+    font-weight:700; z-index:2000;
+    opacity:0; pointer-events:none;
+    transition:opacity .2s, transform .2s;
+    max-width:90vw; text-align:center;
+    box-shadow:0 8px 30px rgba(0,0,0,.4);
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+  .congrats{
+    border-color:var(--good);
+    background:linear-gradient(180deg, rgba(52,211,153,.12), var(--panel));
+  }
+  ul{padding-left:22px; margin:8px 0}
+  li{margin:6px 0}
+  .big-link-btn{
+    font-size:18px; min-height:54px; padding:12px 20px;
+  }
+  @media (max-width:600px){
+    body{font-size:17px; padding:12px 12px 80px}
+    .step-card, .intro-card{padding:14px}
+    .step-num{width:36px; height:36px; font-size:16px}
+    .step-title{font-size:18px}
+    .btn, button{width:100%;}
+    .row .btn, .row button, .row a.btn{width:auto; flex:1 1 auto;}
+  }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <a class="back-link" href="./index.html">← К списку покупок</a>
+  <span class="muted small">Прогресс сохраняется на этом телефоне</span>
+</div>
+
+<h1>🎓 Нейросети для своих</h1>
+<p class="muted" style="margin-top:4px">7 коротких шагов. Без сложных слов и настроек — только обычная речь.</p>
+
+<div class="sticky-progress">
+  <div class="progress-label">
+    <span id="progress-text">Пройдено: 0 из 7</span>
+    <span id="progress-percent">0%</span>
+  </div>
+  <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+</div>
+
+<div class="intro-card">
+  <h2>Зачем это нужно</h2>
+  <p>Нейросеть — это собеседник, который много читал и быстро пишет. С ним можно:</p>
+  <ul>
+    <li>написать письмо или заявление простыми словами;</li>
+    <li>придумать ужин из того, что есть в холодильнике;</li>
+    <li>объяснить квитанцию, инструкцию или медицинский термин;</li>
+    <li>подобрать подарок, составить план поездки, помочь с внуками.</li>
+  </ul>
+  <p>За 15–20 минут вы пройдёте путь от «не знаю, как к ней подступиться» до «спокойно спрашиваю и уточняю».</p>
+</div>
+
+<!-- ШАГ 1 -->
+<section class="step-card" data-step="1">
+  <div class="step-head">
+    <div class="step-num">1</div>
+    <div class="step-title">Кто это вообще такая</div>
+  </div>
+  <p>Представьте очень начитанного и вежливого соседа, который отвечает за секунду и никогда не устаёт.</p>
+  <div class="box">
+    <p><b>Три главных факта:</b></p>
+    <ul>
+      <li><b>Не обижается на переспросы.</b> Можно просить объяснить проще, короче, ещё раз.</li>
+      <li><b>Помнит только текущий разговор.</b> Если закрыть чат и начать новый — она не помнит, о чём вы говорили вчера.</li>
+      <li><b>Может уверенно ошибаться.</b> Это нормально. Важные вещи (лекарства, законы, цены) всегда перепроверяем.</li>
+    </ul>
+  </div>
+  <p class="muted small">Никаких «температур», «токенов» и «промптов» знать не нужно. Просто пишите как человеку.</p>
+  <div class="step-footer">
+    <button class="btn-done" data-step="1" type="button">✅ Понятно, шаг пройден</button>
+  </div>
+</section>
+
+<!-- ШАГ 2 -->
+<section class="step-card" data-step="2">
+  <div class="step-head">
+    <div class="step-num">2</div>
+    <div class="step-title">Первый разговор — открываем DeepSeek</div>
+  </div>
+  <p>Мы начнём с <b>DeepSeek</b> — это бесплатный помощник, который открывается в браузере на Андроиде.</p>
+  <div class="box">
+    <p><b>Как сделать первый шаг:</b></p>
+    <ol>
+      <li>Нажмите кнопку <b>«Открыть DeepSeek»</b> ниже (откроется в новой вкладке).</li>
+      <li>Если попросит войти — нажмите <b>Log in / Sign up</b> и войдите по почте (один раз).</li>
+      <li>Внизу будет строка, куда пишут сообщение.</li>
+      <li>Скопируйте любой пример ниже, вставьте в строку и отправьте.</li>
+    </ol>
+    <p class="muted small">Если сайт сначала на английском — это нормально. В чате напишите по-русски, и она ответит по-русски.</p>
+  </div>
+  <div class="row">
+    <a class="btn btn-open big-link-btn" href="https://chat.deepseek.com/" target="_blank" rel="noopener">🌐 Открыть DeepSeek</a>
+  </div>
+
+  <h3>Примеры первого сообщения</h3>
+
+  <div class="copy-box">
+    <div class="copy-text">Объясни простыми словами, что такое аритмия, как для человека без медицинского образования. Отвечай на русском.</div>
+    <button class="btn-ghost btn-copy" type="button">📋 Скопировать</button>
+  </div>
+
+  <div class="copy-box">
+    <div class="copy-text">У меня есть курица, картошка и лук. Придумай три простых ужина по шагам. Отвечай на русском.</div>
+    <button class="btn-ghost btn-copy" type="button">📋 Скопировать</button>
+  </div>
+
+  <div class="copy-box">
+    <div class="copy-text">Перепиши это поздравление теплее и короче: «С днём рождения! Желаю здоровья, счастья и успехов в работе». Отвечай на русском.</div>
+    <button class="btn-ghost btn-copy" type="button">📋 Скопировать</button>
+  </div>
+
+  <div class="copy-box">
+    <div class="copy-text">Вот текст квитанции за квартиру: [вставьте сюда цифры или перепишите основные строки]. Объясни простыми словами, из чего складывается сумма и что здесь самое важное. Отвечай на русском.</div>
+    <button class="btn-ghost btn-copy" type="button">📋 Скопировать</button>
+  </div>
+
+  <div class="step-footer">
+    <button class="btn-done" data-step="2" type="button">✅ Попробовал(а), шаг пройден</button>
+  </div>
+</section>
+
+<!-- ШАГ 3 -->
+<section class="step-card" data-step="3">
+  <div class="step-head">
+    <div class="step-num">3</div>
+    <div class="step-title">Главный секрет — уточнять</div>
+  </div>
+  <p>Почти все один раз спрашивают, получают что-то общее и разочаровываются. А секрет простой: <b>с нейросетью можно и нужно разговаривать</b>, как с человеком.</p>
+
+  <div class="box box-good">
+    <p><b>Как это выглядит на деле:</b></p>
+    <p class="muted small">Вы: «Придумай меню на неделю»<br>
+    Нейросеть: общий список.<br><br>
+    Вы: «Убери всё, что готовится дольше 30 минут»<br>
+    Вы: «Замени гречку на картошку»<br>
+    Вы: «Напиши списком покупок»</p>
+    <p>И вот уже готов нормальный план под вашу кухню и ваши силы.</p>
+  </div>
+
+  <h3>Готовые фразы для уточнения — просто копируйте</h3>
+
+  <div class="copy-box">
+    <div class="copy-text">Сделай короче и проще.</div>
+    <button class="btn-ghost btn-copy" type="button">📋 Скопировать</button>
+  </div>
+
+  <div class="copy-box">
+    <div class="copy-text">А теперь объясни так, будто мне 10 лет.</div>
+    <button class="btn-ghost btn-copy" type="button">📋 Скопировать</button>
+  </div>
+
+  <div class="copy-box">
+    <div class="copy-text">Добавь пошаговый список, что делать по порядку.</div>
+    <button class="btn-ghost btn-copy" type="button">📋 Скопировать</button>
+  </div>
+
+  <div class="copy-box">
+    <div class="copy-text">Переделай ответ в таблицу.</div>
+    <button class="btn-ghost btn-copy" type="button">📋 Скопировать</button>
+  </div>
+
+  <div class="copy-box">
+    <div class="copy-text">Придумай ещё три варианта.</div>
+    <button class="btn-ghost btn-copy" type="button">📋 Скопировать</button>
+  </div>
+
+  <div class="copy-box">
+    <div class="copy-text">Добавь в ответ список того, что нужно купить.</div>
+    <button class="btn-ghost btn-copy" type="button">📋 Скопировать</button>
+  </div>
+
+  <div class="step-footer">
+    <button class="btn-done" data-step="3" type="button">✅ Понятно, шаг пройден</button>
+  </div>
+</section>
+
+<!-- ШАГ 4 -->
+<section class="step-card" data-step="4">
+  <div class="step-head">
+    <div class="step-num">4</div>
+    <div class="step-title">Формула хорошего вопроса + конструктор</div>
+  </div>
+  <p>Чтобы ответ был по делу, достаточно мысленно (или прямо в тексте) ответить на 4 пункта:</p>
+  <div class="box">
+    <ol>
+      <li><b>Кто вы / ваша ситуация</b> (например: «я пенсионер, живу в Твери»)</li>
+      <li><b>Что нужно сделать</b> (например: «написать письмо в управляющую компанию»)</li>
+      <li><b>Подробности и тон</b> (например: «про течь на потолке, вежливо, но твёрдо»)</li>
+      <li><b>В каком виде нужен ответ</b> (готовый текст / пошаговая инструкция / таблица / список)</li>
+    </ol>
+  </div>
+  <p>Ниже — <b>конструктор вопроса</b>. Заполните поля (или сразу нажмите «Скопировать» с примером), и он соберёт аккуратный запрос, который можно отправить в DeepSeek.</p>
+
+  <div class="box">
+    <label class="field-label">1. Кто вы / ваша ситуация</label>
+    <textarea id="b-who" rows="2">я пенсионер, живу в Твери, готовлю на двоих</textarea>
+
+    <label class="field-label">2. Что нужно сделать</label>
+    <textarea id="b-task" rows="2">написать письмо в управляющую компанию</textarea>
+
+    <label class="field-label">3. Подробности и тон</label>
+    <textarea id="b-details" rows="2">про течь на потолке в подъезде. Вежливо, но твёрдо, чтобы пришли и починили</textarea>
+
+    <label class="field-label">4. В каком виде нужен ответ</label>
+    <select id="b-format">
+      <option>Готовый текст, который можно сразу отправить</option>
+      <option>Пошаговая инструкция</option>
+      <option>Список из 5–7 коротких пунктов</option>
+      <option>Таблица</option>
+      <option>Короткий ответ в 3 предложениях</option>
+    </select>
+
+    <label class="field-label">Готовый вопрос (можно отредактировать)</label>
+    <textarea id="builder-preview" rows="6" readonly></textarea>
+
+    <div class="row" style="margin-top:10px">
+      <button class="btn-primary" id="builder-copy" type="button">📋 Скопировать вопрос</button>
+      <a class="btn btn-open" href="https://chat.deepseek.com/" target="_blank" rel="noopener">🌐 Открыть DeepSeek</a>
+      <button class="btn-ghost" id="builder-reset" type="button">Сбросить поля</button>
+    </div>
+  </div>
+
+  <div class="step-footer">
+    <button class="btn-done" data-step="4" type="button">✅ Понятно, шаг пройден</button>
+  </div>
+</section>
+
+<!-- ШАГ 5 -->
+<section class="step-card" data-step="5">
+  <div class="step-head">
+    <div class="step-num">5</div>
+    <div class="step-title">Как не попасть впросак: проверка и безопасность</div>
+  </div>
+
+  <div class="box box-warn">
+    <p><b>Важное — проверяем в другом месте.</b></p>
+    <ul>
+      <li>Лекарства, дозы, симптомы — только врач, инструкция или проверенный сайт.</li>
+      <li>Законы, штрафы, тарифы, цены — сверяем на официальных сайтах или в Госуслугах.</li>
+      <li>Можно спросить «Откуда эта информация?» или «Ты уверена?», но окончательное решение — за вами или специалистом.</li>
+    </ul>
+  </div>
+
+  <div class="box box-danger">
+    <p><b>Чего НЕЛЬЗЯ отправлять в чат:</b></p>
+    <ul>
+      <li>Паспорт, фото любых документов, СНИЛС, ИНН;</li>
+      <li>Номера банковских карт, коды из СМС, пароли;</li>
+      <li>Точный адрес вместе с фамилией, если не хотите делиться личным.</li>
+    </ul>
+    <p class="small">Простое правило: пишите так, как будто это услышит незнакомый человек в автобусе. Суть дела — можно, личные данные — нет.</p>
+  </div>
+
+  <div class="step-footer">
+    <button class="btn-done" data-step="5" type="button">✅ Понятно, шаг пройден</button>
+  </div>
+</section>
+
+<!-- ШАГ 6 -->
+<section class="step-card" data-step="6">
+  <div class="step-head">
+    <div class="step-num">6</div>
+    <div class="step-title">Как открывать на телефоне (Андроид)</div>
+  </div>
+  <p><b>Основной сервис — DeepSeek:</b> <a href="https://chat.deepseek.com/" target="_blank" rel="noopener">chat.deepseek.com</a></p>
+  <div class="box">
+    <p><b>Как сделать значок на главном экране:</b></p>
+    <ol>
+      <li>Откройте DeepSeek в Chrome.</li>
+      <li>Нажмите три точки <b>⋮</b> в правом верхнем углу.</li>
+      <li>Выберите <b>«Добавить на главный экран»</b> (или «Установить приложение»).</li>
+      <li>Нажмите <b>«Добавить»</b>.</li>
+    </ol>
+    <p class="muted small">Теперь значок будет как у обычного приложения — в один тап.</p>
+  </div>
+
+  <div class="box">
+    <p><b>Запасной вариант — Алиса (если DeepSeek не открылся или тормозит):</b></p>
+    <p>На вашем телефоне уже есть Яндекс. Откройте приложение <b>Яндекс</b> (значок с буквой «Я») или сайт <a href="https://alice.yandex.ru/" target="_blank" rel="noopener">alice.yandex.ru</a> — там тоже можно задавать вопросы обычными словами.</p>
+  </div>
+
+  <div class="row">
+    <a class="btn btn-open" href="https://chat.deepseek.com/" target="_blank" rel="noopener">🌐 Открыть DeepSeek</a>
+    <a class="btn-ghost btn" href="https://alice.yandex.ru/" target="_blank" rel="noopener">Открыть Алису</a>
+  </div>
+
+  <div class="step-footer">
+    <button class="btn-done" data-step="6" type="button">✅ Понятно, шаг пройден</button>
+  </div>
+</section>
+
+<!-- ШАГ 7 -->
+<section class="step-card" data-step="7">
+  <div class="step-head">
+    <div class="step-num">7</div>
+    <div class="step-title">Готовые сценарии на каждый день</div>
+  </div>
+  <p>Сохраните эту страницу — сюда можно возвращаться, когда не знаете, что спросить. Квадратные скобки <b>[вот так]</b> заменяйте на своё.</p>
+
+  <div class="scenario-group-title">🍲 Кухня</div>
+  <div class="copy-box">
+    <div class="copy-text">Что приготовить из того, что осталось в холодильнике: [перечислите продукты]. Дай 3 простых рецепта по шагам, без дорогих продуктов. Отвечай на русском.</div>
+    <button class="btn-ghost btn-copy" type="button">📋 Скопировать</button>
+  </div>
+  <div class="copy-box">
+    <div class="copy-text">Составь список покупок на неделю для двух человек: побольше овощей, курицы и рыбы, без сладкого. Раздели по отделам магазина. Отвечай на русском.</div>
+    <button class="btn-ghost btn-copy" type="button">📋 Скопировать</button>
+  </div>
+
+  <div class="scenario-group-title">📄 Бумаги и ЖКХ</div>
+  <div class="copy-box">
+    <div class="copy-text">Напиши заявление в управляющую компанию о перерасчёте за воду на время ремонта. Коротко, вежливо, с датами: [укажите даты]. Отвечай на русском.</div>
+    <button class="btn-ghost btn-copy" type="button">📋 Скопировать</button>
+  </div>
+  <div class="copy-box">
+    <div class="copy-text">Объясни простыми словами, что означает эта фраза в квитанции: «[вставьте фразу]» и куда за это платят. Отвечай на русском.</div>
+    <button class="btn-ghost btn-copy" type="button">📋 Скопировать</button>
+  </div>
+
+  <div class="scenario-group-title">🩺 Здоровье (для подготовки к врачу, не вместо врача)</div>
+  <div class="copy-box">
+    <div class="copy-text">Составь список вопросов врачу-терапевту, чтобы ничего не забыть на приёме. Вот мои жалобы кратко: [напишите 2–3 строки]. Отвечай на русском.</div>
+    <button class="btn-ghost btn-copy" type="button">📋 Скопировать</button>
+  </div>
+
+  <div class="scenario-group-title">🚌 Поездки</div>
+  <div class="copy-box">
+    <div class="copy-text">Мы едем в [город] на 3 дня в [месяц]. Составь спокойный план без беготни: что посмотреть, где поесть, что взять с собой. Отвечай на русском.</div>
+    <button class="btn-ghost btn-copy" type="button">📋 Скопировать</button>
+  </div>
+
+  <div class="scenario-group-title">🎁 Подарки и поздравления</div>
+  <div class="copy-box">
+    <div class="copy-text">Подбери 5 идей подарка для внука 8 лет до [сумма] рублей. Он любит [конструкторы / рисовать / машинки]. Отвечай на русском.</div>
+    <button class="btn-ghost btn-copy" type="button">📋 Скопировать</button>
+  </div>
+  <div class="copy-box">
+    <div class="copy-text">Напиши короткое поздравление коллеге с юбилеем 60 лет. Дружеский, но приличный тон, без пафоса. Отвечай на русском.</div>
+    <button class="btn-ghost btn-copy" type="button">📋 Скопировать</button>
+  </div>
+
+  <div class="scenario-group-title">📚 Внуки и школа</div>
+  <div class="copy-box">
+    <div class="copy-text">Объясни простыми словами и с примерами, как решать задачи на скорость, время и расстояние. Чтобы было понятно и взрослому, и ребёнку 10 лет. Отвечай на русском.</div>
+    <button class="btn-ghost btn-copy" type="button">📋 Скопировать</button>
+  </div>
+
+  <div class="box box-good" style="margin-top:18px">
+    <p><b>Вы прошли все 7 шагов, если умеете:</b></p>
+    <ul>
+      <li>открыть DeepSeek и задать вопрос обычными словами;</li>
+      <li>уточнить ответ, если он не подошёл;</li>
+      <li>пользоваться формулой из 4 частей и конструктором;</li>
+      <li>проверять важные факты и не отправлять личные данные;</li>
+      <li>брать готовые идеи из этой страницы.</li>
+    </ul>
+    <p>Это и есть базовый навык. Всё остальное — по мере интереса.</p>
+  </div>
+
+  <div class="step-footer">
+    <button class="btn-done" data-step="7" type="button">✅ Всё понятно, шаг пройден</button>
+  </div>
+</section>
+
+<section class="final-card congrats hidden" id="congrats">
+  <h2>🎉 Отлично! Все 7 шагов пройдены</h2>
+  <p>Теперь можно не бояться задавать вопросы нейросети. Если что-то забылось — просто вернитесь на эту страницу.</p>
+  <div class="row" style="margin-top:12px">
+    <a class="btn btn-open" href="https://chat.deepseek.com/" target="_blank" rel="noopener">🌐 Открыть DeepSeek</a>
+    <a class="btn-ghost btn" href="./index.html">🧾 Вернуться к списку покупок</a>
+  </div>
+  <div class="row" style="margin-top:14px">
+    <button class="btn-ghost" id="reset-progress" type="button" style="border-color:var(--danger);color:var(--danger)">Сбросить прогресс</button>
+  </div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const LS_PROGRESS = 'learn-progress-v1';
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ---------- TOAST ---------- */
+let toastTimer = null;
+function showToast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+/* ---------- COPY ---------- */
+async function copyText(text){
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    showToast('Скопировано! Теперь вставьте в DeepSeek');
+    return true;
+  } catch(e) {
+    showToast('Не удалось скопировать. Выделите текст и скопируйте вручную.');
+    return false;
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.btn-copy');
+  if (!btn) return;
+  const box = btn.closest('.copy-box');
+  const textEl = box ? box.querySelector('.copy-text') : null;
+  if (textEl) copyText(textEl.textContent.trim());
+});
+
+/* ---------- PROGRESS ---------- */
+function loadProgress(){
+  try {
+    const raw = localStorage.getItem(LS_PROGRESS);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && typeof p === 'object') return p;
+    }
+  } catch(e){}
+  return {};
+}
+let progress = loadProgress();
+
+function saveProgress(){
+  try { localStorage.setItem(LS_PROGRESS, JSON.stringify(progress)); } catch(e){}
+}
+
+function updateProgressUI(){
+  let doneCount = 0;
+  document.querySelectorAll('.step-card').forEach(card => {
+    const n = parseInt(card.dataset.step, 10);
+    const isDone = !!progress[n];
+    card.classList.toggle('done', isDone);
+    const btn = card.querySelector('.btn-done');
+    if (btn) {
+      if (isDone) {
+        btn.textContent = '✅ Шаг пройден';
+        btn.disabled = true;
+      } else {
+        btn.disabled = false;
+        btn.textContent = btn.dataset.step === '7'
+          ? '✅ Всё понятно, шаг пройден'
+          : btn.dataset.step === '2' || btn.dataset.step === '1'
+            ? (btn.dataset.step === '1' ? '✅ Понятно, шаг пройден' : '✅ Попробовал(а), шаг пройден')
+            : '✅ Понятно, шаг пройден';
+      }
+    }
+    if (isDone) doneCount++;
+  });
+
+  const percent = Math.round((doneCount / 7) * 100);
+  document.getElementById('progress-text').textContent = `Пройдено: ${doneCount} из 7`;
+  document.getElementById('progress-percent').textContent = percent + '%';
+  document.getElementById('progress-fill').style.width = percent + '%';
+
+  const congrats = document.getElementById('congrats');
+  if (congrats) {
+    congrats.classList.toggle('hidden', doneCount < 7);
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.btn-done');
+  if (!btn) return;
+  const n = parseInt(btn.dataset.step, 10);
+  if (progress[n]) return;
+  progress[n] = true;
+  saveProgress();
+  updateProgressUI();
+  const nextCard = document.querySelector(`.step-card[data-step="${n + 1}"]`);
+  if (nextCard) {
+    setTimeout(() => nextCard.scrollIntoView({ behavior:'smooth', block:'start' }), 180);
+  } else {
+    showToast('🎉 Все 7 шагов пройдены!');
+    const congrats = document.getElementById('congrats');
+    if (congrats) setTimeout(() => congrats.scrollIntoView({ behavior:'smooth', block:'center' }), 300);
+  }
+});
+
+document.getElementById('reset-progress').addEventListener('click', () => {
+  if (!confirm('Сбросить отметки о пройденных шагах?')) return;
+  progress = {};
+  saveProgress();
+  updateProgressUI();
+  showToast('Прогресс сброшен');
+});
+
+/* ---------- PROMPT BUILDER ---------- */
+function buildPrompt(){
+  const who = document.getElementById('b-who').value.trim();
+  const task = document.getElementById('b-task').value.trim();
+  const details = document.getElementById('b-details').value.trim();
+  const format = document.getElementById('b-format').value;
+
+  const parts = [];
+  if (who) parts.push('Кто я: ' + who + '.');
+  if (task) parts.push('Что мне нужно: ' + task + '.');
+  if (details) parts.push('Подробности: ' + details + '.');
+  if (format) parts.push('В каком виде нужен ответ: ' + format.toLowerCase() + '.');
+  parts.push('Отвечай на русском языке, простыми словами.');
+  return parts.join('\n');
+}
+
+function updateBuilder(){
+  document.getElementById('builder-preview').value = buildPrompt();
+}
+
+['b-who','b-task','b-details','b-format'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) {
+    el.addEventListener('input', updateBuilder);
+    el.addEventListener('change', updateBuilder);
+  }
+});
+
+document.getElementById('builder-copy').addEventListener('click', () => {
+  const text = document.getElementById('builder-preview').value;
+  copyText(text);
+});
+
+document.getElementById('builder-reset').addEventListener('click', () => {
+  document.getElementById('b-who').value = '';
+  document.getElementById('b-task').value = '';
+  document.getElementById('b-details').value = '';
+  document.getElementById('b-format').selectedIndex = 0;
+  updateBuilder();
+  document.getElementById('b-who').focus();
+});
+
+/* ---------- INIT ---------- */
+updateBuilder();
+updateProgressUI();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+}
+</script>
+</body>
+</html>
