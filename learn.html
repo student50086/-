@@ -144,11 +144,6 @@
     display:block; font-size:15px; color:var(--muted);
     margin:10px 0 4px;
   }
-  .example-pill{
-    display:inline-block; padding:2px 8px; border-radius:999px;
-    background:#0f172a; border:1px solid var(--border);
-    font-size:13px; color:var(--muted); margin-bottom:6px;
-  }
   .scenario-group-title{
     font-size:17px; margin:16px 0 6px; color:var(--accent);
   }
@@ -185,7 +180,6 @@
 <body>
 
 <div class="top-bar">
-  <a class="back-link" href="./index.html">← К списку покупок</a>
   <span class="muted small">Прогресс сохраняется на этом телефоне</span>
 </div>
 
@@ -272,7 +266,16 @@
   </div>
 
   <div class="copy-box">
-    <div class="copy-text">Вот текст квитанции за квартиру: [вставьте сюда цифры или перепишите основные строки]. Объясни простыми словами, из чего складывается сумма и что здесь самое важное. Отвечай на русском.</div>
+    <div class="copy-text">Вот квитанция за квартиру за февраль 2026 года (двухкомнатная, прописано 3 человека):
+Холодная вода — 5 м³ × 45 ₽ = 225 ₽
+Горячая вода — 3 м³ × 190 ₽ = 570 ₽
+Водоотведение — 8 м³ × 35 ₽ = 280 ₽
+Электричество — 210 кВт·ч × 5 ₽ = 1050 ₽
+Содержание жилья — 1700 ₽
+Капремонт — 450 ₽
+Итого в квитанции: 4275 ₽.
+
+Проверь, правильно ли сложена итоговая сумма. Если есть ошибка — скажи, где именно и какая должна быть сумма. Объясни простыми словами, из чего складывается платёж. Отвечай на русском.</div>
     <button class="btn-ghost btn-copy" type="button">📋 Скопировать</button>
   </div>
 
@@ -345,9 +348,9 @@
   <p>Чтобы ответ был по делу, достаточно мысленно (или прямо в тексте) ответить на 4 пункта:</p>
   <div class="box">
     <ol>
-      <li><b>Кто вы / ваша ситуация</b> (например: «я пенсионер, живу в Твери»)</li>
-      <li><b>Что нужно сделать</b> (например: «написать письмо в управляющую компанию»)</li>
-      <li><b>Подробности и тон</b> (например: «про течь на потолке, вежливо, но твёрдо»)</li>
+      <li><b>Кто вы / ваша ситуация</b> (например: «у меня есть дача в Подмосковье»)</li>
+      <li><b>Что нужно сделать</b> (например: «составить план посадок на весну»)</li>
+      <li><b>Подробности и тон</b> (например: «участок 6 соток, хочу помидоры, огурцы и зелень, без теплицы»)</li>
       <li><b>В каком виде нужен ответ</b> (готовый текст / пошаговая инструкция / таблица / список)</li>
     </ol>
   </div>
@@ -355,13 +358,13 @@
 
   <div class="box">
     <label class="field-label">1. Кто вы / ваша ситуация</label>
-    <textarea id="b-who" rows="2">я пенсионер, живу в Твери, готовлю на двоих</textarea>
+    <textarea id="b-who" rows="2">у меня есть дача в Подмосковье, участок 6 соток</textarea>
 
     <label class="field-label">2. Что нужно сделать</label>
-    <textarea id="b-task" rows="2">написать письмо в управляющую компанию</textarea>
+    <textarea id="b-task" rows="2">составить план посадок на весну</textarea>
 
     <label class="field-label">3. Подробности и тон</label>
-    <textarea id="b-details" rows="2">про течь на потолке в подъезде. Вежливо, но твёрдо, чтобы пришли и починили</textarea>
+    <textarea id="b-details" rows="2">хочу помидоры, огурцы и зелень, без теплицы. Хочется, чтобы было понятно, что делать по неделям</textarea>
 
     <label class="field-label">4. В каком виде нужен ответ</label>
     <select id="b-format">
@@ -424,25 +427,31 @@
     <div class="step-num">6</div>
     <div class="step-title">Как открывать на телефоне (Андроид)</div>
   </div>
-  <p><b>Основной сервис — DeepSeek:</b> <a href="https://chat.deepseek.com/" target="_blank" rel="noopener">chat.deepseek.com</a></p>
-  <div class="box">
-    <p><b>Как сделать значок на главном экране:</b></p>
-    <ol>
-      <li>Откройте DeepSeek в Chrome.</li>
-      <li>Нажмите три точки <b>⋮</b> в правом верхнем углу.</li>
-      <li>Выберите <b>«Добавить на главный экран»</b> (или «Установить приложение»).</li>
-      <li>Нажмите <b>«Добавить»</b>.</li>
-    </ol>
-    <p class="muted small">Теперь значок будет как у обычного приложения — в один тап.</p>
-  </div>
+  <p><b>Основной сервис — приложение DeepSeek</b>, которое ставится из Google Play.</p>
 
   <div class="box">
+    <p><b>Как установить DeepSeek из Google Play:</b></p>
+    <ol>
+      <li>Откройте на телефоне приложение <b>Google Play Маркет</b> (значок с треугольником).</li>
+      <li>В строке поиска вверху напишите: <b>DeepSeek</b>.</li>
+      <li>Выберите приложение <b>DeepSeek — AI Assistant</b> (разработчик DeepSeek).</li>
+      <li>Нажмите <b>«Установить»</b>. Подождите, пока скачается.</li>
+      <li>Откройте приложение, войдите по почте (один раз) — и можно писать вопросы внизу в строке.</li>
+    </ol>
+    <p class="muted small">Если не получается скачать из Google Play (например, его нет на телефоне) — используйте DeepSeek в браузере Chrome по адресу ниже.</p>
+  </div>
+
+  <div class="row">
+    <a class="btn btn-open" href="https://play.google.com/store/apps/details?id=com.deepseek.chat" target="_blank" rel="noopener">📲 DeepSeek в Google Play</a>
+    <a class="btn-ghost btn" href="https://chat.deepseek.com/" target="_blank" rel="noopener">🌐 Открыть в браузере</a>
+  </div>
+
+  <div class="box" style="margin-top:16px">
     <p><b>Запасной вариант — Алиса (если DeepSeek не открылся или тормозит):</b></p>
     <p>На вашем телефоне уже есть Яндекс. Откройте приложение <b>Яндекс</b> (значок с буквой «Я») или сайт <a href="https://alice.yandex.ru/" target="_blank" rel="noopener">alice.yandex.ru</a> — там тоже можно задавать вопросы обычными словами.</p>
   </div>
 
   <div class="row">
-    <a class="btn btn-open" href="https://chat.deepseek.com/" target="_blank" rel="noopener">🌐 Открыть DeepSeek</a>
     <a class="btn-ghost btn" href="https://alice.yandex.ru/" target="_blank" rel="noopener">Открыть Алису</a>
   </div>
 
@@ -529,7 +538,6 @@
   <p>Теперь можно не бояться задавать вопросы нейросети. Если что-то забылось — просто вернитесь на эту страницу.</p>
   <div class="row" style="margin-top:12px">
     <a class="btn btn-open" href="https://chat.deepseek.com/" target="_blank" rel="noopener">🌐 Открыть DeepSeek</a>
-    <a class="btn-ghost btn" href="./index.html">🧾 Вернуться к списку покупок</a>
   </div>
   <div class="row" style="margin-top:14px">
     <button class="btn-ghost" id="reset-progress" type="button" style="border-color:var(--danger);color:var(--danger)">Сбросить прогресс</button>
@@ -552,166 +560,4 @@ function showToast(msg){
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
-}
-
-/* ---------- COPY ---------- */
-async function copyText(text){
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-    } else {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.left = '-9999px';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      ta.remove();
-    }
-    showToast('Скопировано! Теперь вставьте в DeepSeek');
-    return true;
-  } catch(e) {
-    showToast('Не удалось скопировать. Выделите текст и скопируйте вручную.');
-    return false;
-  }
-}
-
-document.addEventListener('click', (e) => {
-  const btn = e.target.closest('.btn-copy');
-  if (!btn) return;
-  const box = btn.closest('.copy-box');
-  const textEl = box ? box.querySelector('.copy-text') : null;
-  if (textEl) copyText(textEl.textContent.trim());
-});
-
-/* ---------- PROGRESS ---------- */
-function loadProgress(){
-  try {
-    const raw = localStorage.getItem(LS_PROGRESS);
-    if (raw) {
-      const p = JSON.parse(raw);
-      if (p && typeof p === 'object') return p;
-    }
-  } catch(e){}
-  return {};
-}
-let progress = loadProgress();
-
-function saveProgress(){
-  try { localStorage.setItem(LS_PROGRESS, JSON.stringify(progress)); } catch(e){}
-}
-
-function updateProgressUI(){
-  let doneCount = 0;
-  document.querySelectorAll('.step-card').forEach(card => {
-    const n = parseInt(card.dataset.step, 10);
-    const isDone = !!progress[n];
-    card.classList.toggle('done', isDone);
-    const btn = card.querySelector('.btn-done');
-    if (btn) {
-      if (isDone) {
-        btn.textContent = '✅ Шаг пройден';
-        btn.disabled = true;
-      } else {
-        btn.disabled = false;
-        btn.textContent = btn.dataset.step === '7'
-          ? '✅ Всё понятно, шаг пройден'
-          : btn.dataset.step === '2' || btn.dataset.step === '1'
-            ? (btn.dataset.step === '1' ? '✅ Понятно, шаг пройден' : '✅ Попробовал(а), шаг пройден')
-            : '✅ Понятно, шаг пройден';
-      }
-    }
-    if (isDone) doneCount++;
-  });
-
-  const percent = Math.round((doneCount / 7) * 100);
-  document.getElementById('progress-text').textContent = `Пройдено: ${doneCount} из 7`;
-  document.getElementById('progress-percent').textContent = percent + '%';
-  document.getElementById('progress-fill').style.width = percent + '%';
-
-  const congrats = document.getElementById('congrats');
-  if (congrats) {
-    congrats.classList.toggle('hidden', doneCount < 7);
-  }
-}
-
-document.addEventListener('click', (e) => {
-  const btn = e.target.closest('.btn-done');
-  if (!btn) return;
-  const n = parseInt(btn.dataset.step, 10);
-  if (progress[n]) return;
-  progress[n] = true;
-  saveProgress();
-  updateProgressUI();
-  const nextCard = document.querySelector(`.step-card[data-step="${n + 1}"]`);
-  if (nextCard) {
-    setTimeout(() => nextCard.scrollIntoView({ behavior:'smooth', block:'start' }), 180);
-  } else {
-    showToast('🎉 Все 7 шагов пройдены!');
-    const congrats = document.getElementById('congrats');
-    if (congrats) setTimeout(() => congrats.scrollIntoView({ behavior:'smooth', block:'center' }), 300);
-  }
-});
-
-document.getElementById('reset-progress').addEventListener('click', () => {
-  if (!confirm('Сбросить отметки о пройденных шагах?')) return;
-  progress = {};
-  saveProgress();
-  updateProgressUI();
-  showToast('Прогресс сброшен');
-});
-
-/* ---------- PROMPT BUILDER ---------- */
-function buildPrompt(){
-  const who = document.getElementById('b-who').value.trim();
-  const task = document.getElementById('b-task').value.trim();
-  const details = document.getElementById('b-details').value.trim();
-  const format = document.getElementById('b-format').value;
-
-  const parts = [];
-  if (who) parts.push('Кто я: ' + who + '.');
-  if (task) parts.push('Что мне нужно: ' + task + '.');
-  if (details) parts.push('Подробности: ' + details + '.');
-  if (format) parts.push('В каком виде нужен ответ: ' + format.toLowerCase() + '.');
-  parts.push('Отвечай на русском языке, простыми словами.');
-  return parts.join('\n');
-}
-
-function updateBuilder(){
-  document.getElementById('builder-preview').value = buildPrompt();
-}
-
-['b-who','b-task','b-details','b-format'].forEach(id => {
-  const el = document.getElementById(id);
-  if (el) {
-    el.addEventListener('input', updateBuilder);
-    el.addEventListener('change', updateBuilder);
-  }
-});
-
-document.getElementById('builder-copy').addEventListener('click', () => {
-  const text = document.getElementById('builder-preview').value;
-  copyText(text);
-});
-
-document.getElementById('builder-reset').addEventListener('click', () => {
-  document.getElementById('b-who').value = '';
-  document.getElementById('b-task').value = '';
-  document.getElementById('b-details').value = '';
-  document.getElementById('b-format').selectedIndex = 0;
-  updateBuilder();
-  document.getElementById('b-who').focus();
-});
-
-/* ---------- INIT ---------- */
-updateBuilder();
-updateProgressUI();
-
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./service-worker.js').catch(() => {});
-}
-</script>
-</body>
-</html>
+  toast
