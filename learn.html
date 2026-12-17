@@ -560,4 +560,166 @@ function showToast(msg){
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toast
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+/* ---------- COPY ---------- */
+async function copyText(text){
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    showToast('Скопировано! Теперь вставьте в DeepSeek');
+    return true;
+  } catch(e) {
+    showToast('Не удалось скопировать. Выделите текст и скопируйте вручную.');
+    return false;
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.btn-copy');
+  if (!btn) return;
+  const box = btn.closest('.copy-box');
+  const textEl = box ? box.querySelector('.copy-text') : null;
+  if (textEl) copyText(textEl.textContent.trim());
+});
+
+/* ---------- PROGRESS ---------- */
+function loadProgress(){
+  try {
+    const raw = localStorage.getItem(LS_PROGRESS);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && typeof p === 'object') return p;
+    }
+  } catch(e){}
+  return {};
+}
+let progress = loadProgress();
+
+function saveProgress(){
+  try { localStorage.setItem(LS_PROGRESS, JSON.stringify(progress)); } catch(e){}
+}
+
+function updateProgressUI(){
+  let doneCount = 0;
+  document.querySelectorAll('.step-card').forEach(card => {
+    const n = parseInt(card.dataset.step, 10);
+    const isDone = !!progress[n];
+    card.classList.toggle('done', isDone);
+    const btn = card.querySelector('.btn-done');
+    if (btn) {
+      if (isDone) {
+        btn.textContent = '✅ Шаг пройден';
+        btn.disabled = true;
+      } else {
+        btn.disabled = false;
+        btn.textContent = btn.dataset.step === '7'
+          ? '✅ Всё понятно, шаг пройден'
+          : btn.dataset.step === '2'
+            ? '✅ Попробовал(а), шаг пройден'
+            : '✅ Понятно, шаг пройден';
+      }
+    }
+    if (isDone) doneCount++;
+  });
+
+  const percent = Math.round((doneCount / 7) * 100);
+  document.getElementById('progress-text').textContent = `Пройдено: ${doneCount} из 7`;
+  document.getElementById('progress-percent').textContent = percent + '%';
+  document.getElementById('progress-fill').style.width = percent + '%';
+
+  const congrats = document.getElementById('congrats');
+  if (congrats) {
+    congrats.classList.toggle('hidden', doneCount < 7);
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.btn-done');
+  if (!btn) return;
+  const n = parseInt(btn.dataset.step, 10);
+  if (progress[n]) return;
+  progress[n] = true;
+  saveProgress();
+  updateProgressUI();
+  const nextCard = document.querySelector(`.step-card[data-step="${n + 1}"]`);
+  if (nextCard) {
+    setTimeout(() => nextCard.scrollIntoView({ behavior:'smooth', block:'start' }), 180);
+  } else {
+    showToast('🎉 Все 7 шагов пройдены!');
+    const congrats = document.getElementById('congrats');
+    if (congrats) setTimeout(() => congrats.scrollIntoView({ behavior:'smooth', block:'center' }), 300);
+  }
+});
+
+document.getElementById('reset-progress').addEventListener('click', () => {
+  if (!confirm('Сбросить отметки о пройденных шагах?')) return;
+  progress = {};
+  saveProgress();
+  updateProgressUI();
+  showToast('Прогресс сброшен');
+});
+
+/* ---------- PROMPT BUILDER ---------- */
+function buildPrompt(){
+  const who = document.getElementById('b-who').value.trim();
+  const task = document.getElementById('b-task').value.trim();
+  const details = document.getElementById('b-details').value.trim();
+  const format = document.getElementById('b-format').value;
+
+  const parts = [];
+  if (who) parts.push('Кто я: ' + who + '.');
+  if (task) parts.push('Что мне нужно: ' + task + '.');
+  if (details) parts.push('Подробности: ' + details + '.');
+  if (format) parts.push('В каком виде нужен ответ: ' + format.toLowerCase() + '.');
+  parts.push('Отвечай на русском языке, простыми словами.');
+  return parts.join('\n');
+}
+
+function updateBuilder(){
+  document.getElementById('builder-preview').value = buildPrompt();
+}
+
+['b-who','b-task','b-details','b-format'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) {
+    el.addEventListener('input', updateBuilder);
+    el.addEventListener('change', updateBuilder);
+  }
+});
+
+document.getElementById('builder-copy').addEventListener('click', () => {
+  const text = document.getElementById('builder-preview').value;
+  copyText(text);
+});
+
+document.getElementById('builder-reset').addEventListener('click', () => {
+  document.getElementById('b-who').value = '';
+  document.getElementById('b-task').value = '';
+  document.getElementById('b-details').value = '';
+  document.getElementById('b-format').selectedIndex = 0;
+  updateBuilder();
+  document.getElementById('b-who').focus();
+});
+
+/* ---------- INIT ---------- */
+updateBuilder();
+updateProgressUI();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+}
+</script>
+</body>
+</html>
