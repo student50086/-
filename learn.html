@@ -31,11 +31,6 @@
     display:flex; justify-content:space-between; align-items:center; gap:12px;
     margin-bottom:12px; flex-wrap:wrap;
   }
-  .back-link{
-    color:var(--muted); text-decoration:none; font-size:15px;
-    padding:8px 12px; border:1px solid var(--border); border-radius:8px;
-  }
-  .back-link:active{background:var(--panel)}
   .sticky-progress{
     position:sticky; top:0; z-index:50;
     background:rgba(15,23,42,.96);
@@ -167,6 +162,16 @@
   .big-link-btn{
     font-size:18px; min-height:54px; padding:12px 20px;
   }
+  .platform-switch{
+    display:flex; gap:10px; margin:6px 0 4px; flex-wrap:wrap;
+  }
+  .platform-switch .btn-ghost{ flex:1 1 160px; }
+  .platform-switch .btn-ghost.active{
+    background:var(--accent); color:#0f172a; border-color:var(--accent);
+  }
+  .platform-note{font-size:14px; color:var(--muted); margin-top:8px}
+  body.platform-phone .only-pc{display:none !important}
+  body.platform-pc .only-phone{display:none !important}
   @media (max-width:600px){
     body{font-size:17px; padding:12px 12px 80px}
     .step-card, .intro-card{padding:14px}
@@ -177,10 +182,23 @@
   }
 </style>
 </head>
-<body>
+<body class="platform-phone">
+<script>
+/* Раннее применение платформы, чтобы не было мигания */
+try {
+  const p = localStorage.getItem('learn-platform-v1');
+  if (p === 'pc' || p === 'phone') {
+    document.body.className = 'platform-' + p;
+  } else {
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const small = window.innerWidth < 820;
+    document.body.className = 'platform-' + ((coarse || small) ? 'phone' : 'pc');
+  }
+} catch(e){}
+</script>
 
 <div class="top-bar">
-  <span class="muted small">Прогресс сохраняется на этом телефоне</span>
+  <span class="muted small">Прогресс сохраняется в этом браузере</span>
 </div>
 
 <h1>🎓 Нейросети для своих</h1>
@@ -204,6 +222,16 @@
     <li>подобрать подарок, составить план поездки, помочь с внуками.</li>
   </ul>
   <p>За 15–20 минут вы пройдёте путь от «не знаю, как к ней подступиться» до «спокойно спрашиваю и уточняю».</p>
+</div>
+
+<!-- ВЫБОР ПЛАТФОРМЫ -->
+<div class="box" style="margin-bottom:18px">
+  <p style="margin:0 0 6px"><b>Где вам удобнее заниматься?</b></p>
+  <div class="platform-switch">
+    <button type="button" class="btn-ghost" id="plat-phone" data-platform="phone">📱 Телефон</button>
+    <button type="button" class="btn-ghost" id="plat-pc" data-platform="pc">💻 Компьютер</button>
+  </div>
+  <p class="platform-note">От этого зависит только шаг 6 (как открывать DeepSeek). Переключить можно в любой момент — прогресс не сбросится.</p>
 </div>
 
 <!-- ШАГ 1 -->
@@ -233,13 +261,13 @@
     <div class="step-num">2</div>
     <div class="step-title">Первый разговор — открываем DeepSeek</div>
   </div>
-  <p>Мы начнём с <b>DeepSeek</b> — это бесплатный помощник, который открывается в браузере на Андроиде.</p>
+  <p>Мы начнём с <b>DeepSeek</b> — это бесплатный помощник. Он работает и на телефоне, и на компьютере.</p>
   <div class="box">
     <p><b>Как сделать первый шаг:</b></p>
     <ol>
       <li>Нажмите кнопку <b>«Открыть DeepSeek»</b> ниже (откроется в новой вкладке).</li>
       <li>Если попросит войти — нажмите <b>Log in / Sign up</b> и войдите по почте (один раз).</li>
-      <li>Внизу будет строка, куда пишут сообщение.</li>
+      <li>Внизу окна будет строка (поле ввода), куда пишут сообщение.</li>
       <li>Скопируйте любой пример ниже, вставьте в строку и отправьте.</li>
     </ol>
     <p class="muted small">Если сайт сначала на английском — это нормально. В чате напишите по-русски, и она ответит по-русски.</p>
@@ -425,30 +453,52 @@
 <section class="step-card" data-step="6">
   <div class="step-head">
     <div class="step-num">6</div>
-    <div class="step-title">Как открывать на телефоне (Андроид)</div>
+    <div class="step-title">Как открывать DeepSeek</div>
   </div>
-  <p><b>Основной сервис — приложение DeepSeek</b>, которое ставится из Google Play.</p>
+  <p class="muted small">Ниже показан вариант, который вы выбрали в начале страницы — телефон или компьютер. Если передумали, переключите его наверху.</p>
 
-  <div class="box">
-    <p><b>Как установить DeepSeek из Google Play:</b></p>
-    <ol>
-      <li>Откройте на телефоне приложение <b>Google Play Маркет</b> (значок с треугольником).</li>
-      <li>В строке поиска вверху напишите: <b>DeepSeek</b>.</li>
-      <li>Выберите приложение <b>DeepSeek — AI Assistant</b> (разработчик DeepSeek).</li>
-      <li>Нажмите <b>«Установить»</b>. Подождите, пока скачается.</li>
-      <li>Откройте приложение, войдите по почте (один раз) — и можно писать вопросы внизу в строке.</li>
-    </ol>
-    <p class="muted small">Если не получается скачать из Google Play (например, его нет на телефоне) — используйте DeepSeek в браузере Chrome по адресу ниже.</p>
+  <!-- Вариант для телефона -->
+  <div class="only-phone">
+    <h3>📱 Если вы на телефоне (Андроид)</h3>
+    <p>Удобнее всего поставить приложение <b>DeepSeek</b> из Google Play.</p>
+    <div class="box">
+      <p><b>Как установить:</b></p>
+      <ol>
+        <li>Откройте приложение <b>Google Play Маркет</b> (значок с треугольником).</li>
+        <li>В строке поиска вверху напишите: <b>DeepSeek</b>.</li>
+        <li>Выберите приложение <b>DeepSeek — AI Assistant</b> (разработчик DeepSeek).</li>
+        <li>Нажмите <b>«Установить»</b>. Подождите, пока скачается.</li>
+        <li>Откройте приложение, войдите по почте (один раз) — и можно писать вопросы внизу в строке.</li>
+      </ol>
+      <p class="muted small">Если не получается скачать из Google Play (например, его нет на телефоне) — откройте DeepSeek в браузере Chrome по кнопке ниже и добавьте на главный экран: три точки <b>⋮</b> → <b>«Добавить на главный экран»</b>.</p>
+    </div>
+    <div class="row">
+      <a class="btn btn-open" href="https://play.google.com/store/apps/details?id=com.deepseek.chat" target="_blank" rel="noopener">📲 DeepSeek в Google Play</a>
+      <a class="btn-ghost btn" href="https://chat.deepseek.com/" target="_blank" rel="noopener">🌐 Открыть в браузере</a>
+    </div>
   </div>
 
-  <div class="row">
-    <a class="btn btn-open" href="https://play.google.com/store/apps/details?id=com.deepseek.chat" target="_blank" rel="noopener">📲 DeepSeek в Google Play</a>
-    <a class="btn-ghost btn" href="https://chat.deepseek.com/" target="_blank" rel="noopener">🌐 Открыть в браузере</a>
+  <!-- Вариант для компьютера -->
+  <div class="only-pc">
+    <h3>💻 Если вы на компьютере</h3>
+    <p>Ничего устанавливать не нужно — DeepSeek отлично работает в браузере.</p>
+    <div class="box">
+      <p><b>Как начать:</b></p>
+      <ol>
+        <li>Нажмите кнопку <b>«Открыть DeepSeek»</b> ниже — откроется новая вкладка в браузере.</li>
+        <li>Если попросит войти — войдите по почте (один раз).</li>
+        <li>В поле ввода внизу страницы пишите вопрос и нажимайте <b>Enter</b>.</li>
+        <li>Чтобы не искать каждый раз: нажмите <b>⋮</b> в правом верхнем углу браузера (Chrome/Edge) → <b>«Сохранить и поделиться»</b> (в некоторых версиях — <b>«Дополнительные инструменты»</b>) → <b>«Создать ярлык…»</b> → <b>«Создать»</b>. На рабочем столе появится значок DeepSeek, как у обычной программы.</li>
+      </ol>
+    </div>
+    <div class="row">
+      <a class="btn btn-open big-link-btn" href="https://chat.deepseek.com/" target="_blank" rel="noopener">🌐 Открыть DeepSeek</a>
+    </div>
   </div>
 
   <div class="box" style="margin-top:16px">
-    <p><b>Запасной вариант — Алиса (если DeepSeek не открылся или тормозит):</b></p>
-    <p>На вашем телефоне уже есть Яндекс. Откройте приложение <b>Яндекс</b> (значок с буквой «Я») или сайт <a href="https://alice.yandex.ru/" target="_blank" rel="noopener">alice.yandex.ru</a> — там тоже можно задавать вопросы обычными словами.</p>
+    <p><b>Запасной вариант — Алиса (работает и на телефоне, и на компьютере):</b></p>
+    <p>На телефоне у вас уже есть Яндекс. Откройте приложение <b>Яндекс</b> (значок с буквой «Я») или сайт <a href="https://alice.yandex.ru/" target="_blank" rel="noopener">alice.yandex.ru</a> — там тоже можно задавать вопросы обычными словами.</p>
   </div>
 
   <div class="row">
@@ -548,6 +598,7 @@
 
 <script>
 const LS_PROGRESS = 'learn-progress-v1';
+const LS_PLATFORM = 'learn-platform-v1';
 
 function escapeHtml(s){
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -671,6 +722,26 @@ document.getElementById('reset-progress').addEventListener('click', () => {
   showToast('Прогресс сброшен');
 });
 
+/* ---------- PLATFORM SWITCH ---------- */
+function applyPlatform(p){
+  if (p !== 'phone' && p !== 'pc') p = 'phone';
+  document.body.classList.remove('platform-phone','platform-pc');
+  document.body.classList.add('platform-' + p);
+  document.querySelectorAll('#plat-phone,#plat-pc').forEach(b => {
+    b.classList.toggle('active', b.dataset.platform === p);
+  });
+  try { localStorage.setItem(LS_PLATFORM, p); } catch(e){}
+}
+
+function initPlatform(){
+  // Значение уже выставлено ранним скриптом в <body>, читаем его
+  const p = document.body.classList.contains('platform-pc') ? 'pc' : 'phone';
+  applyPlatform(p);
+}
+
+document.getElementById('plat-phone').addEventListener('click', () => applyPlatform('phone'));
+document.getElementById('plat-pc').addEventListener('click', () => applyPlatform('pc'));
+
 /* ---------- PROMPT BUILDER ---------- */
 function buildPrompt(){
   const who = document.getElementById('b-who').value.trim();
@@ -714,6 +785,7 @@ document.getElementById('builder-reset').addEventListener('click', () => {
 });
 
 /* ---------- INIT ---------- */
+initPlatform();
 updateBuilder();
 updateProgressUI();
 
