@@ -71,8 +71,7 @@
 const ALLOWED_NAMES = [
   { name: 'Иван Данилович', admin: true },
   { name: 'Светлана Владимировна' },
-  { name: 'Ольга Ивановна' },
-  { name: 'Петр Иванович' },
+  { name: 'Ольга Ивановна' }
 ];
 </script>
 
@@ -350,11 +349,11 @@ function isAdmin(name){
 }
 
 /* ============ КОНСТАНТЫ СИНХРОНИЗАЦИИ ============ */
-const SYNC_INTERVAL_MS    = 30000;   // GET раз в 30 сек
-const PRESENCE_HEARTBEAT_MS = 300000; // heartbeat раз в 5 мин
-const PRESENCE_STALE_MS   = 420000;   // «онлайн» держится 7 мин без обновлений
-const EDITING_LOCK_MS     = 900000;   // лок редактирования — 15 мин
-const PUSH_THROTTLE_MS    = 60000;    // не чаще 1 POST в 60 сек
+const SYNC_INTERVAL_MS      = 30000;   // GET раз в 30 сек
+const PRESENCE_HEARTBEAT_MS = 300000;  // heartbeat раз в 5 мин
+const PRESENCE_STALE_MS     = 420000;  // «онлайн» живёт 7 мин без обновлений
+const EDITING_LOCK_MS       = 900000;  // лок редактирования — 15 мин
+const PUSH_THROTTLE_MS      = 60000;   // не чаще 1 POST в 60 сек
 
 /* ============ STATE ============ */
 const LS_STATE = 'shopping-list-v4';
@@ -400,7 +399,6 @@ let apiKey = localStorage.getItem(LS_APIKEY) || '';
 let remoteLoaded = false;
 let pushTimer = null;
 let lastPushFire = 0;
-let lastPresencePush = 0;
 let editingRecipe = null;
 let activeTab = 'all';
 
@@ -476,22 +474,25 @@ async function apiStore(data){
   incrementPostCount();
 }
 
-/* ============ PUSH (с throttle) ============ */
+/* ============ PUSH (true throttle) ============ */
 function schedulePush(){
   if(!apiKey) return;
-  const now = Date.now();
-  if (now - lastPushFire > PUSH_THROTTLE_MS) {
-    lastPushFire = now;
-    doPush();
-    return;
-  }
   clearTimeout(pushTimer);
+  const now = Date.now();
+  const elapsed = now - lastPushFire;
+  let wait;
+  if (elapsed >= PUSH_THROTTLE_MS) {
+    wait = 800; // короткая задержка, чтобы не спамить при быстрых правках
+  } else {
+    wait = PUSH_THROTTLE_MS - elapsed;
+  }
   pushTimer = setTimeout(() => {
-    lastPushFire = Date.now();
+    if (document.hidden) return; // не шлём, когда вкладка скрыта
     doPush();
-  }, 800);
+  }, wait);
 }
 async function doPush(){
+  lastPushFire = Date.now();
   try {
     await apiStore(state);
   } catch(e){
@@ -551,14 +552,14 @@ function commit(){ save(); render(); }
 function touchPresence(force = false){
   if(!apiKey || !currentName) return;
   const now = Date.now();
-
   const prev = state.presence[CLIENT_ID] || {};
   const stillEditing = prev.editingRecipe && (prev.editingUntil || 0) > now;
+
   state.presence[CLIENT_ID] = {
     name: currentName,
     ts: now,
     editingRecipe: stillEditing ? prev.editingRecipe : null,
-    editingUntil: stillEditing ? (now + EDITING_LOCK_MS) : null
+    editingUntil: stillEditing ? prev.editingUntil : null
   };
   state.lastSeen[currentName] = now;
 
@@ -573,7 +574,6 @@ function touchPresence(force = false){
   if (document.hidden && !force) return;
   schedulePush();
 }
-
 function refreshEditLock(){
   if(!currentName || !apiKey) return;
   const now = Date.now();
@@ -759,4 +759,474 @@ function renderRecipes(){
     return `
       <div class="recipe-card ${p ? 'active' : ''}" data-id="${r.id}">
         <div style="flex:1;min-width:200px">
-          <
+          <strong>${escapeHtml(r.name)}</strong>
+          <div class="recipe-meta">${meta}</div>
+          <div class="muted" style="font-size:12px;overflow:hidden;
+               text-overflow:ellipsis;white-space:nowrap">${ingsHtml}</div>
+        </div>
+        <div class="row" style="flex-shrink:0;flex-wrap:wrap">
+          ${p ? `
+            <input type="number" step="0.5" min="0.5" value="${p.servings}"
+                   style="width:70px" data-servings title="Порции / множитель">
+            <button class="ghost" data-remove-plan>Убрать</button>
+          ` : `<button data-add-plan>+ В план</button>`}
+          <button class="ghost" data-edit-recipe title="Редактировать">✎</button>
+          <button class="ghost danger" data-delete-recipe title="Удалить рецепт">✕</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+/* ============ ОБРАБОТЧИКИ ============ */
+document.getElementById('recipes').addEventListener('click', e => {
+  const card = e.target.closest('.recipe-card');
+  if (!card) return;
+  const id = card.dataset.id;
+  if (e.target.matches('[data-add-plan]')) {
+    if (!state.plan.some(p => p.recipeId === id))
+      state.plan.push({ recipeId: id, servings: 1 });
+    commit();
+  } else if (e.target.matches('[data-remove-plan]')) {
+    state.plan = state.plan.filter(p => p.recipeId !== id);
+    commit();
+  } else if (e.target.matches('[data-edit-recipe]')) {
+    if (!currentName) return;
+    if (isLockedByOther()) return;
+    startEditing(id);
+  } else if (e.target.matches('[data-delete-recipe]')) {
+    requestDeleteRecipe(id);
+  }
+});
+document.getElementById('recipes').addEventListener('change', e => {
+  if (e.target.matches('[data-servings]')) {
+    const card = e.target.closest('.recipe-card');
+    const p = state.plan.find(p => p.recipeId === card.dataset.id);
+    if (p) {
+      p.servings = Math.max(0.5, parseFloat(e.target.value) || 1);
+      commit();
+    }
+  }
+});
+
+/* ============ УДАЛЕНИЕ ============ */
+function requestDeleteRecipe(id){
+  const r = state.recipes.find(x => x.id === id);
+  if (!r) return;
+  const owner = r.createdBy || null;
+  const isOwn = owner === currentName;
+  if (isOwn) {
+    if (!confirm(`Удалить рецепт «${r.name}»?\n\nЕго автор — вы. Действие необратимо.`)) return;
+  } else {
+    const ownerText = owner ? `добавлен ${owner}` : 'автор не указан';
+    const answer = prompt(
+      `Рецепт «${r.name}» ${ownerText}.\n\n` +
+      `Это не ваш рецепт. Чтобы удалить, введите название рецепта:\n«${r.name}»`
+    );
+    if (answer !== r.name) {
+      if (answer !== null) alert('Название не совпало — рецепт не удалён.');
+      return;
+    }
+  }
+  state.recipes = state.recipes.filter(x => x.id !== id);
+  state.plan = state.plan.filter(p => p.recipeId !== id);
+  if (editingRecipe === id) {
+    editingRecipe = null;
+    resetForm();
+    clearEditLock();
+  }
+  commit();
+}
+
+/* ============ РЕДАКТИРОВАНИЕ ============ */
+function startEditing(id){
+  const r = state.recipes.find(x => x.id === id);
+  if (!r) return;
+  editingRecipe = id;
+  document.getElementById('recipe-name').value = r.name;
+  const list = document.getElementById('ing-list');
+  list.innerHTML = '';
+  for (const ing of r.ings) {
+    list.appendChild(ingRow({
+      name: ing.name, qty: ing.qty, unit: ing.unit,
+      addedBy: ing.addedBy, updatedBy: ing.updatedBy
+    }));
+  }
+  if (!r.ings.length) list.appendChild(ingRow());
+  document.getElementById('form-title').textContent = `Редактирование: ${r.name}`;
+  document.getElementById('save-recipe').textContent = '💾 Сохранить изменения';
+  refreshEditLock();
+  lockForm();
+  document.getElementById('add-recipe-panel').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+function resetForm(){
+  document.getElementById('recipe-name').value = '';
+  const list = document.getElementById('ing-list');
+  list.innerHTML = '';
+  list.appendChild(ingRow());
+  document.getElementById('form-title').textContent = 'Добавить рецепт';
+  document.getElementById('save-recipe').textContent = '💾 Сохранить рецепт';
+  editingRecipe = null;
+}
+
+/* ============ ФОРМА ============ */
+function ingRow(ing = { name:'', qty:1, unit:'', addedBy: null, updatedBy: null }){
+  const div = document.createElement('div');
+  div.className = 'ing-row';
+  div.dataset.addedBy = ing.addedBy || '';
+  div.dataset.updatedBy = ing.updatedBy || '';
+  const metaParts = [];
+  if (ing.addedBy) metaParts.push(`добавил ${ing.addedBy}`);
+  if (ing.updatedBy && ing.updatedBy !== ing.addedBy) metaParts.push(`изменил ${ing.updatedBy}`);
+  const metaHtml = metaParts.length
+    ? `<div class="ing-meta">${metaParts.map(escapeHtml).join(' · ')}</div>` : '';
+  const unitOptions = Object.keys(UNITS);
+  if (ing.unit && !unitOptions.includes(ing.unit)) unitOptions.push(ing.unit);
+  div.innerHTML = `
+    <input class="ing-name" placeholder="Ингредиент" value="${escapeHtml(ing.name)}">
+    <input class="ing-qty" type="number" step="any" min="0" placeholder="Кол-во" value="${ing.qty}">
+    <select class="ing-unit">
+      <option value="">ед.</option>
+      ${unitOptions.map(u => `<option value="${u}" ${ing.unit===u?'selected':''}>${u}</option>`).join('')}
+    </select>
+    <button class="ghost danger ing-del" title="Убрать">✕</button>
+    ${metaHtml}`;
+  div.querySelector('.ing-del').addEventListener('click', () => div.remove());
+  return div;
+}
+document.getElementById('add-ing-row').onclick = () => {
+  if (isLockedByOther()) return;
+  if (!editingRecipe) editingRecipe = '__new__';
+  document.getElementById('ing-list').appendChild(ingRow());
+  refreshEditLock();
+};
+document.getElementById('add-recipe-panel').addEventListener('input', (e) => {
+  if (!currentName) return;
+  if (!e.target.matches('input, select, textarea')) return;
+  const lock = isLockedByOther();
+  if (lock) { e.target.blur(); lockForm(); return; }
+  if (!editingRecipe) editingRecipe = '__new__';
+  refreshEditLock();
+  lockForm();
+});
+document.getElementById('add-recipe-panel').addEventListener('focusin', (e) => {
+  if (!currentName) return;
+  if (!e.target.matches('input, select, textarea')) return;
+  if (isLockedByOther()) { e.target.blur(); lockForm(); return; }
+  if (!editingRecipe) editingRecipe = '__new__';
+  refreshEditLock();
+  lockForm();
+});
+document.getElementById('save-recipe').onclick = () => {
+  if (!currentName) { alert('Сначала представьтесь'); return; }
+  if (isLockedByOther()) { alert('Сейчас рецепт вносит другой пользователь'); return; }
+  const name = document.getElementById('recipe-name').value.trim();
+  if (!name) { alert('Введите название рецепта'); return; }
+  const rows = [...document.querySelectorAll('#ing-list .ing-row')];
+  const ingsInput = rows.map(row => ({
+    name: row.querySelector('.ing-name').value.trim(),
+    qty: parseFloat(row.querySelector('.ing-qty').value) || 0,
+    unit: row.querySelector('.ing-unit').value,
+    _oldAddedBy: row.dataset.addedBy || null,
+    _oldUpdatedBy: row.dataset.updatedBy || null
+  })).filter(i => i.name);
+  if (!ingsInput.length) { alert('Добавьте хотя бы один ингредиент'); return; }
+
+  if (editingRecipe && editingRecipe !== '__new__') {
+    const idx = state.recipes.findIndex(r => r.id === editingRecipe);
+    if (idx < 0) { alert('Рецепт не найден'); resetForm(); return; }
+    const old = state.recipes[idx];
+    const oldByKey = Object.fromEntries(old.ings.map(i => [i.name.toLowerCase(), i]));
+    const newIngs = ingsInput.map(i => {
+      const oldIng = oldByKey[i.name.toLowerCase()];
+      const base = { name: i.name, qty: i.qty, unit: i.unit };
+      if (!oldIng) return { ...base, addedBy: currentName, addedAt: Date.now() };
+      const changed = oldIng.qty !== i.qty || oldIng.unit !== i.unit;
+      if (changed) {
+        return { ...base,
+          addedBy: oldIng.addedBy || i._oldAddedBy || null,
+          addedAt: oldIng.addedAt || null,
+          updatedBy: currentName, updatedAt: Date.now() };
+      }
+      return { ...base, addedBy: oldIng.addedBy, addedAt: oldIng.addedAt,
+               updatedBy: oldIng.updatedBy, updatedAt: oldIng.updatedAt };
+    });
+    state.recipes[idx] = { ...old, name, ings: newIngs,
+      updatedBy: currentName, updatedAt: Date.now(),
+      createdBy: old.createdBy || currentName,
+      createdAt: old.createdAt || Date.now() };
+    state.lastRecipeId = editingRecipe;
+  } else {
+    const newId = uid();
+    state.recipes.push({
+      id: newId, name,
+      ings: ingsInput.map(i => ({
+        name: i.name, qty: i.qty, unit: i.unit,
+        addedBy: currentName, addedAt: Date.now()
+      })),
+      createdBy: currentName, createdAt: Date.now()
+    });
+    state.lastRecipeId = newId;
+  }
+  resetForm();
+  clearEditLock();
+  commit();
+  touchPresence();
+};
+document.getElementById('cancel-edit-btn').onclick = () => {
+  resetForm();
+  clearEditLock();
+  touchPresence();
+  render();
+};
+
+/* ============ ИМПОРТ ИЗ ТЕКСТА ============ */
+document.getElementById('import-text-btn').onclick = () => {
+  if (isLockedByOther()) return;
+  document.getElementById('recipe-text-input').value = '';
+  document.getElementById('import-modal').classList.remove('hidden');
+  setTimeout(() => document.getElementById('recipe-text-input').focus(), 50);
+};
+document.getElementById('import-close').onclick = () => {
+  document.getElementById('import-modal').classList.add('hidden');
+};
+document.getElementById('import-cancel').onclick = () => {
+  document.getElementById('import-modal').classList.add('hidden');
+};
+document.getElementById('import-apply').onclick = () => {
+  const text = document.getElementById('recipe-text-input').value.trim();
+  if (!text) { alert('Вставьте текст рецепта'); return; }
+  const parsed = parseRecipeText(text);
+  if (!parsed.ings.length) {
+    alert('Не удалось распознать ингредиенты. Проверьте формат.');
+    return;
+  }
+  document.getElementById('import-modal').classList.add('hidden');
+  resetForm();
+  document.getElementById('recipe-name').value = parsed.name;
+  const list = document.getElementById('ing-list');
+  list.innerHTML = '';
+  for (const ing of parsed.ings) {
+    list.appendChild(ingRow({ name: ing.name, qty: ing.qty, unit: ing.unit }));
+  }
+  editingRecipe = '__new__';
+  document.getElementById('form-title').textContent = 'Добавить рецепт';
+  document.getElementById('save-recipe').textContent = '💾 Сохранить рецепт';
+  refreshEditLock();
+  lockForm();
+  document.getElementById('add-recipe-panel').scrollIntoView({ behavior:'smooth', block:'start' });
+};
+
+/* ============ МОДАЛКА ИМЕНИ ============ */
+function openNameModal(){
+  document.getElementById('name-modal').classList.remove('hidden');
+  document.getElementById('name-input').value = currentName || '';
+  document.getElementById('name-error').textContent = '';
+  setTimeout(() => document.getElementById('name-input').focus(), 50);
+}
+function closeNameModal(){
+  document.getElementById('name-modal').classList.add('hidden');
+}
+document.getElementById('name-submit').onclick = submitName;
+document.getElementById('name-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') submitName();
+});
+function submitName(){
+  const val = document.getElementById('name-input').value.trim();
+  if (!val) { document.getElementById('name-error').textContent = 'Введите имя'; return; }
+  if (!ALLOWED_NAME_STRINGS.includes(val)) {
+    document.getElementById('name-error').textContent = 'Неверное имя';
+    return;
+  }
+  currentName = val;
+  localStorage.setItem(LS_NAME, currentName);
+  closeNameModal();
+  render();
+  touchPresence(true);
+}
+
+/* ============ МОДАЛКА PRESENCE ============ */
+document.getElementById('presence-badge').onclick = () => {
+  document.getElementById('presence-modal').classList.remove('hidden');
+  renderPresenceModal();
+};
+document.getElementById('presence-close').onclick = () => {
+  document.getElementById('presence-modal').classList.add('hidden');
+};
+document.getElementById('change-name-btn').onclick = () => {
+  document.getElementById('presence-modal').classList.add('hidden');
+  openNameModal();
+};
+function humanAgo(ts){
+  const diff = Date.now() - ts;
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'только что';
+  if (mins < 60) return `${mins} мин назад`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} ч назад`;
+  return `${Math.floor(hrs / 24)} дн назад`;
+}
+function renderPresenceModal(){
+  const modal = document.getElementById('presence-modal');
+  if (modal.classList.contains('hidden')) return;
+  document.getElementById('presence-me').textContent = currentName || '—';
+  const now = Date.now();
+  const list = document.getElementById('presence-list');
+  const items = [];
+  for (const name of ALLOWED_NAME_STRINGS) {
+    const presences = Object.values(state.presence || {}).filter(p => p.name === name);
+    const fresh = presences.find(p => (now - p.ts) < PRESENCE_STALE_MS);
+    const lastSeen = (state.lastSeen || {})[name] || 0;
+    let status = '', cls = 'muted';
+    if (fresh) {
+      const editing = fresh.editingRecipe && (fresh.editingUntil || 0) > now;
+      if (editing) { status = '✏️ вносит изменения'; cls = 'warn'; }
+      else { status = '● онлайн'; cls = 'ok'; }
+    } else if (lastSeen) status = humanAgo(lastSeen);
+    else status = 'ещё не заходил(а)';
+    const youTag = name === currentName ? ' <span class="muted">(это вы)</span>' : '';
+    const adminTag = isAdmin(name) ? ' <span class="muted">· админ</span>' : '';
+    items.push(`
+      <div class="presence-item">
+        <span class="name">${escapeHtml(name)}${youTag}${adminTag}</span>
+        <span class="${cls}" style="font-size:12px">${status}</span>
+      </div>`);
+  }
+  list.innerHTML = items.join('');
+}
+
+/* ============ НАСТРОЙКИ ============ */
+document.getElementById('settings-btn').onclick = () => {
+  document.getElementById('api-key-input').value = apiKey;
+  document.getElementById('reset-hour-select').value = getPostResetHour();
+  document.getElementById('admin-settings').classList.toggle('hidden', !isAdmin(currentName));
+  document.getElementById('settings-modal').classList.remove('hidden');
+};
+document.getElementById('settings-cancel').onclick = () => {
+  document.getElementById('settings-modal').classList.add('hidden');
+};
+document.getElementById('settings-save').onclick = async () => {
+  const key = document.getElementById('api-key-input').value.trim();
+  if (!key) { alert('Введите api_key'); return; }
+  apiKey = key;
+  localStorage.setItem(LS_APIKEY, apiKey);
+  document.getElementById('settings-modal').classList.add('hidden');
+  remoteLoaded = false;
+  await syncFromServer(true);
+  setSyncStatus('✅ JsonBox подключён. Синхронизация раз в 30 сек.');
+  touchPresence(true);
+};
+document.getElementById('reset-hour-select').addEventListener('change', e => {
+  if (!isAdmin(currentName)) {
+    alert('Только администратор может менять этот параметр');
+    e.target.value = getPostResetHour();
+    return;
+  }
+  state.postResetHour = parseInt(e.target.value, 10) || 0;
+  const data = getPostCount();
+  data.resetAt = nextResetTime();
+  localStorage.setItem(LS_POST_COUNT, JSON.stringify(data));
+  updatePostCounterUI();
+  commit();
+});
+
+/* ============ СТАТУС ============ */
+function setSyncStatus(msg){
+  document.getElementById('sync-status').textContent = msg;
+}
+function updateSyncStatus(){
+  if (!apiKey) {
+    setSyncStatus('⚙️ Нажмите ⚙️ и вставьте api_key от jsonbox.ru, чтобы включить синхронизацию.');
+  } else if (!remoteLoaded) {
+    setSyncStatus('⏳ Подключаемся к JsonBox…');
+  } else {
+    setSyncStatus('☁️ JsonBox · синхронизация раз в 30 сек');
+  }
+}
+
+/* ============ BACKUP ============ */
+document.getElementById('export-btn').onclick = () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type:'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'shopping-list.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+document.getElementById('import-input').onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!data.recipes) throw new Error('bad');
+    state = data;
+    if (!state.presence) state.presence = {};
+    if (!state.lastSeen) state.lastSeen = {};
+    if (typeof state.postResetHour !== 'number') state.postResetHour = 0;
+    state.updatedAt = Date.now();
+    commit();
+  } catch(err) { alert('Не удалось импортировать файл'); }
+  e.target.value = '';
+};
+document.getElementById('clear-plan-btn').onclick = () => {
+  if (!state.plan.length) return;
+  if (!confirm('Убрать все рецепты из плана? Рецепты сохранятся, план очистится.')) return;
+  state.plan = [];
+  commit();
+};
+
+/* ============ ТАБЫ ============ */
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeTab = btn.dataset.tab;
+    renderPlan();
+  });
+});
+
+/* ============ INIT ============ */
+function uid(){
+  return (crypto.randomUUID ? crypto.randomUUID()
+          : 'id-' + Math.random().toString(36).slice(2) + Date.now());
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+document.getElementById('ing-list').appendChild(ingRow());
+render();
+updateSyncStatus();
+
+if (apiKey) syncFromServer(true).then(() => updateSyncStatus());
+if (!currentName) openNameModal(); else touchPresence(true);
+
+// GET-опрос каждые 30 секунд, только когда вкладка видима
+setInterval(async () => {
+  if (!apiKey || document.hidden) return;
+  await syncFromServer(false);
+  updatePresenceUI();
+}, SYNC_INTERVAL_MS);
+
+// Heartbeat присутствия раз в 5 минут
+setInterval(() => {
+  if (!apiKey || !currentName || document.hidden) return;
+  touchPresence();
+}, PRESENCE_HEARTBEAT_MS);
+
+// Обновление счётчика раз в минуту
+setInterval(updatePostCounterUI, 60000);
+
+// Вернулись на вкладку — сразу подтянуть изменения и отметиться
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (!apiKey) return;
+  syncFromServer(false);
+  if (currentName) touchPresence(true);
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+}
+</script>
+</body>
+</html>
