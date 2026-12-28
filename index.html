@@ -11,6 +11,15 @@
     --bg:#0f172a; --panel:#1e293b; --border:#334155;
     --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8;
     --good:#34d399; --warn:#fbbf24; --danger:#f87171;
+    --input-bg:#0f172a; --modal-bg:rgba(0,0,0,.65);
+    --toast-text:#0f172a;
+  }
+  body.light{
+    --bg:#f1f5f9; --panel:#ffffff; --border:#cbd5e1;
+    --text:#0f172a; --muted:#64748b; --accent:#0284c7;
+    --good:#059669; --warn:#b45309; --danger:#dc2626;
+    --input-bg:#ffffff; --modal-bg:rgba(0,0,0,.4);
+    --toast-text:#ffffff;
   }
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -21,8 +30,8 @@
   .row{display:flex;gap:8px;align-items:center}
   .panel{background:var(--panel);border:1px solid var(--border);
          border-radius:10px;padding:12px;margin-bottom:12px}
-  input,select,button,textarea{font:inherit;background:#0f172a;border:1px solid var(--border);
-         color:var(--text);border-radius:6px;padding:8px 10px;outline:none;min-height:38px}
+  input,select,button,textarea{font:inherit;background:var(--input-bg);border:1px solid var(--border);
+         color:var(--text);border-radius:6px;padding:8px 10px;outline:none;min-height:44px}
   input:focus,textarea:focus{border-color:var(--accent)}
   input[type=number]{width:90px}
   button{cursor:pointer;background:var(--accent);color:#0f172a;border:none;font-weight:600}
@@ -39,15 +48,16 @@
        margin-bottom:8px;background:var(--panel);flex-wrap:wrap}
   .recipe-card.active{border-color:var(--accent)}
   .recipe-meta{font-size:12px;color:var(--muted);margin-top:2px}
+  .recipe-ings{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.5}
   .ing-row{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:6px;margin-bottom:10px}
   .ing-meta{grid-column:1/-1;font-size:11px;color:var(--muted);margin-top:2px}
   .hidden{display:none !important}
   .locked{opacity:.55;pointer-events:none}
   .badge{font-size:12px;padding:4px 10px;border-radius:999px;
-       background:#0f172a;border:1px solid var(--border);color:var(--muted);
+       background:var(--input-bg);border:1px solid var(--border);color:var(--muted);
        cursor:pointer;user-select:none}
   .badge.active{border-color:var(--accent);color:var(--accent)}
-  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.65);
+  .modal-bg{position:fixed;inset:0;background:var(--modal-bg);
        display:flex;align-items:center;justify-content:center;padding:16px;z-index:1000}
   .modal{background:var(--panel);border:1px solid var(--border);border-radius:10px;
        padding:16px;max-width:560px;width:100%;max-height:90vh;overflow-y:auto}
@@ -59,6 +69,28 @@
   .tab-btn.active{background:var(--accent);color:#0f172a;font-weight:600}
   #recipe-text-input{width:100%;min-height:160px;resize:vertical;
        font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.45}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);
+       background:var(--good);color:var(--toast-text);
+       padding:12px 18px;border-radius:12px;font-weight:600;z-index:2000;
+       opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;
+       max-width:90vw;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.4);font-size:14px}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast.warn{background:var(--warn);color:#0f172a}
+  .toast.danger{background:var(--danger);color:white}
+  .shop-item{display:flex;align-items:center;gap:14px;padding:14px 6px;
+       border-bottom:1px solid var(--border);cursor:pointer;user-select:none;
+       font-size:19px;min-height:60px}
+  .shop-item:last-child{border-bottom:none}
+  .shop-item.done{opacity:.55}
+  .shop-item.done .shop-name{text-decoration:line-through}
+  .shop-check{width:32px;height:32px;border:2px solid var(--border);border-radius:8px;
+       display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;
+       background:var(--input-bg)}
+  .shop-item.done .shop-check{background:var(--good);border-color:var(--good);color:#0f172a}
+  .shop-qty{font-size:14px;color:var(--muted);margin-top:2px}
+  .header-link{text-decoration:none;padding:8px 10px;border:1px solid var(--border);
+       border-radius:6px;min-height:44px;display:inline-flex;align-items:center;
+       background:transparent;color:var(--text);font-size:18px}
   @media (max-width:600px){
     body{padding:12px}
     .ing-row{grid-template-columns:1fr 70px 70px auto}
@@ -71,7 +103,8 @@
 const ALLOWED_NAMES = [
   { name: 'Иван Данилович', admin: true },
   { name: 'Светлана Владимировна' },
-  { name: 'Ольга Ивановна' }
+  { name: 'Ольга Ивановна' },
+  { name: 'Петр Иванович' }
 ];
 </script>
 
@@ -79,26 +112,42 @@ const ALLOWED_NAMES = [
   <h1>🧾 Список покупок</h1>
   <div class="row">
     <span id="presence-badge" class="badge">👥 —</span>
+    <a href="./learn.html" class="header-link" title="Обучение нейросетям">🎓</a>
+    <button id="theme-btn" class="ghost" title="Сменить тему">🌙</button>
     <button id="settings-btn" class="ghost" title="Настройки">⚙️</button>
   </div>
 </div>
 <div id="sync-status" class="muted" style="font-size:12px"></div>
 <div id="post-counter" class="muted" style="font-size:12px;margin-bottom:16px"></div>
 
-<div class="row" style="margin-bottom:8px">
+<div class="row" style="margin-bottom:8px;flex-wrap:wrap">
   <button class="ghost tab-btn active" data-tab="all">Все рецепты</button>
   <button class="ghost tab-btn" data-tab="current">Текущий рецепт</button>
+  <button class="ghost" id="shop-mode-btn">🛒 В магазин</button>
 </div>
 
 <h2>Что купить</h2>
 <div class="panel" id="plan"></div>
+<div class="panel hidden" id="shop">
+  <div class="row" style="justify-content:space-between;margin-bottom:12px;flex-wrap:wrap">
+    <span>Осталось купить: <b id="shop-remaining">0</b></span>
+    <div class="row">
+      <button class="ghost" id="shop-copy">📋 Скопировать</button>
+      <button class="ghost" id="shop-exit">← Домой</button>
+    </div>
+  </div>
+  <div id="shop-list"></div>
+</div>
 
 <h2>Рецепты в плане</h2>
+<div class="row" style="margin-bottom:8px">
+  <input id="recipe-search" placeholder="🔍 Поиск по названию или ингредиенту" style="flex:1">
+</div>
 <div id="recipes"></div>
 
 <h2 id="form-title">Добавить рецепт</h2>
 <div class="panel" id="add-recipe-panel">
-  <div id="lock-banner" class="hidden panel" style="background:#0f172a;border-color:var(--warn);color:var(--warn);margin-bottom:8px"></div>
+  <div id="lock-banner" class="hidden panel" style="background:var(--input-bg);border-color:var(--warn);color:var(--warn);margin-bottom:8px"></div>
   <div class="row" style="margin-bottom:8px;flex-wrap:wrap">
     <input id="recipe-name" placeholder="Название (напр. Горчичный соус)" style="flex:1;min-width:180px">
     <button class="ghost" id="import-text-btn" title="Вставить рецепт текстом">📋 Из текста</button>
@@ -114,20 +163,18 @@ const ALLOWED_NAMES = [
 <h2>Резервная копия</h2>
 <div class="panel row" style="flex-wrap:wrap">
   <button class="ghost" id="export-btn">⬇ Скачать JSON</button>
-  <label class="ghost" style="cursor:pointer;padding:8px 10px;border:1px solid var(--border);border-radius:6px;display:inline-block">
+  <label class="ghost" style="cursor:pointer;padding:8px 10px;border:1px solid var(--border);border-radius:6px;display:inline-block;min-height:44px;align-items:center;display:inline-flex">
     ⬆ Импорт <input type="file" id="import-input" accept=".json" style="display:none">
   </label>
   <button class="ghost" id="clear-plan-btn">Очистить план</button>
+  <button class="ghost" id="clear-stock-btn">Очистить «Есть дома»</button>
 </div>
 
-<!-- Модалка настроек -->
+<!-- Модалки -->
 <div id="settings-modal" class="modal-bg hidden">
   <div class="modal">
     <h2 style="margin-top:0">Подключение JsonBox</h2>
-    <p class="muted" style="font-size:13px">
-      Вставьте <b>полный api_key</b>, который выдаётся при регистрации на jsonbox.ru.
-      Ключ хранится только в вашем браузере.
-    </p>
+    <p class="muted" style="font-size:13px">Вставьте <b>полный api_key</b> из письма JsonBox. Ключ хранится только в вашем браузере.</p>
     <input id="api-key-input" placeholder="api_key" style="width:100%;margin-bottom:8px">
     <div id="admin-settings">
       <label style="display:block;margin-top:12px;font-size:13px">
@@ -141,9 +188,7 @@ const ALLOWED_NAMES = [
           <option value="18">18:00</option><option value="21">21:00</option>
         </select>
       </label>
-      <p class="muted" style="font-size:11px;margin:6px 0 0">
-        Меняется только администратором (флаг admin: true в списке имён).
-      </p>
+      <p class="muted" style="font-size:11px;margin:6px 0 0">Меняется только администратором.</p>
     </div>
     <div class="row" style="justify-content:flex-end;margin-top:12px">
       <button class="ghost" id="settings-cancel">Отмена</button>
@@ -152,7 +197,6 @@ const ALLOWED_NAMES = [
   </div>
 </div>
 
-<!-- Модалка имени -->
 <div id="name-modal" class="modal-bg hidden">
   <div class="modal">
     <h2 style="margin-top:0">Как вас зовут?</h2>
@@ -164,7 +208,6 @@ const ALLOWED_NAMES = [
   </div>
 </div>
 
-<!-- Модалка «Кто в списке» -->
 <div id="presence-modal" class="modal-bg hidden">
   <div class="modal">
     <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
@@ -179,7 +222,6 @@ const ALLOWED_NAMES = [
   </div>
 </div>
 
-<!-- Модалка импорта текста -->
 <div id="import-modal" class="modal-bg hidden">
   <div class="modal">
     <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
@@ -187,11 +229,8 @@ const ALLOWED_NAMES = [
       <button class="ghost" id="import-close">✕</button>
     </div>
     <p class="muted" style="font-size:12px;margin:0 0 8px">
-      Вставьте название и ингредиенты. Понимает форматы вроде:<br>
-      <code>Горчичный соус</code><br>
-      <code>горчица 50 г</code><br>
-      <code>мёд 2 ст.л.</code><br>
-      <code>уксус — 30 мл</code>
+      Пример: <code>Горчичный соус</code><br>
+      <code>горчица 50 г</code> · <code>мёд 2 ст.л.</code> · <code>уксус — 30 мл</code>
     </p>
     <textarea id="recipe-text-input" placeholder="Горчичный соус&#10;горчица 50 г&#10;мёд 2 ст.л.&#10;уксус 30 мл"></textarea>
     <div class="row" style="justify-content:flex-end;margin-top:12px">
@@ -200,6 +239,8 @@ const ALLOWED_NAMES = [
     </div>
   </div>
 </div>
+
+<div class="toast" id="toast"></div>
 
 <script>
 /* ============ ЕДИНИЦЫ ============ */
@@ -213,6 +254,7 @@ const UNITS = {
   'ч.л.': { base:'g',  factor:5,    label:'ч.л.' },
   'ст.л.':{ base:'g',  factor:15,   label:'ст.л.' }
 };
+const BASE_LABEL = { g:'г', ml:'мл', pcs:'шт' };
 const UNIT_ALIASES = [
   [/^(г|гр|грамм|грамма|граммов)\.?$/i, 'г'],
   [/^(кг|килограмм|килограмма|килограммов)\.?$/i, 'кг'],
@@ -239,15 +281,10 @@ function prettyQty(baseQty, base){
   }
   return baseQty + ' шт';
 }
-function fmtNum(n){
-  const v = Math.round((Number(n)||0) * 100) / 100;
-  return String(v);
-}
-function formatQtyWithUnit(qty, unit){
-  return fmtNum(qty) + (unit ? ' ' + unit : '');
-}
+function fmtNum(n){ return String(Math.round((Number(n)||0) * 100) / 100); }
+function formatQtyWithUnit(qty, unit){ return fmtNum(qty) + (unit ? ' ' + unit : ''); }
 
-/* ============ ПАРСЕР ТЕКСТА ============ */
+/* ============ ПАРСЕР ============ */
 function parseNumberToken(t){
   t = t.replace(',', '.').trim();
   if (t.includes('/')) {
@@ -259,65 +296,43 @@ function parseNumberToken(t){
 }
 function matchUnit(text){
   const t = text.trim().toLowerCase().replace(/\s+/g, ' ');
-  for (const [re, unit] of UNIT_ALIASES) {
-    if (re.test(t)) return unit;
-  }
+  for (const [re, unit] of UNIT_ALIASES) if (re.test(t)) return unit;
   return null;
 }
 function parseIngredientLine(raw){
-  let s = raw.trim();
-  if (!s) return null;
-  s = s.replace(/^[-*•\s]+/, '').trim();
-  s = s.replace(/[—–]/g, '-').replace(/\s+/g, ' ');
-  const numRe = /(\d+(?:[.,]\d+)?|\d+\s*\/\s*\d+)/;
-  const m = s.match(numRe);
-  if (!m) {
-    const name = s.replace(/[:;]+$/, '').trim();
-    return name ? { name, qty: 1, unit: 'шт' } : null;
-  }
-  const numStr = m[1];
-  const qty = parseNumberToken(numStr);
+  let s = raw.trim(); if (!s) return null;
+  s = s.replace(/^[-*•\s]+/, '').trim().replace(/[—–]/g, '-').replace(/\s+/g, ' ');
+  const m = s.match(/(\d+(?:[.,]\d+)?|\d+\s*\/\s*\d+)/);
+  if (!m) { const name = s.replace(/[:;]+$/, '').trim(); return name ? { name, qty: 1, unit: 'шт' } : null; }
+  const qty = parseNumberToken(m[1]);
   const before = s.slice(0, m.index).replace(/[-:;–—]+$/, '').trim();
   const afterRaw = s.slice(m.index + m[0].length).trim();
   let unit = null, unitWords = 0;
   if (afterRaw) {
     const words = afterRaw.split(/\s+/);
     for (let cnt = Math.min(3, words.length); cnt >= 1; cnt--) {
-      const cand = words.slice(0, cnt).join(' ');
-      const u = matchUnit(cand);
+      const u = matchUnit(words.slice(0, cnt).join(' '));
       if (u) { unit = u; unitWords = cnt; break; }
     }
   }
   let name;
-  if (unit && before) {
-    name = before;
-  } else if (unit && !before) {
-    const words = afterRaw.split(/\s+/);
-    name = words.slice(unitWords).join(' ').trim();
-  } else {
-    name = before || afterRaw;
-    unit = 'шт';
-  }
+  if (unit && before) name = before;
+  else if (unit && !before) name = afterRaw.split(/\s+/).slice(unitWords).join(' ').trim();
+  else { name = before || afterRaw; unit = 'шт'; }
   name = name.replace(/^[-:;•\s]+|[-:;•\s]+$/g, '').trim();
   if (!name) return null;
   return { name, qty: qty == null ? 1 : qty, unit };
 }
 function parseRecipeText(text){
   const lines = text.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
-  let recipeName = '';
-  const ings = [];
-  const parts = [];
+  let recipeName = ''; const ings = []; const parts = [];
   for (const line of lines) {
     if (line.includes(':')) {
       const idx = line.indexOf(':');
-      const head = line.slice(0, idx).trim();
-      const tail = line.slice(idx + 1).trim();
-      const headHasIng = /\d/.test(head);
-      if (!headHasIng && head && !recipeName) {
+      const head = line.slice(0, idx).trim(), tail = line.slice(idx + 1).trim();
+      if (!/\d/.test(head) && head && !recipeName) {
         recipeName = head.replace(/[:;]+$/, '').trim();
-        if (tail) {
-          tail.split(/[;,]\s*(?=[А-Яа-яЁёA-Za-z])/).forEach(p => parts.push(p.trim()));
-        }
+        if (tail) tail.split(/[;,]\s*(?=[А-Яа-яЁёA-Za-z])/).forEach(p => parts.push(p.trim()));
         continue;
       }
     }
@@ -327,52 +342,46 @@ function parseRecipeText(text){
     if (!p) continue;
     const ing = parseIngredientLine(p);
     if (ing) {
-      if (!recipeName && ings.length === 0 && !/\d/.test(p)) {
-        recipeName = p.replace(/[:;]+$/, '').trim();
-      } else {
-        ings.push(ing);
-      }
+      if (!recipeName && ings.length === 0 && !/\d/.test(p)) recipeName = p.replace(/[:;]+$/, '').trim();
+      else ings.push(ing);
     }
   }
-  if (!recipeName && lines.length) {
-    const first = lines[0];
-    if (!/\d/.test(first)) recipeName = first.replace(/[:;]+$/, '').trim();
-  }
+  if (!recipeName && lines.length && !/\d/.test(lines[0])) recipeName = lines[0].replace(/[:;]+$/, '').trim();
   return { name: recipeName || 'Рецепт из текста', ings };
 }
 
 /* ============ ИМЕНА И ПРАВА ============ */
 const ALLOWED_NAME_STRINGS = ALLOWED_NAMES.map(u => u.name);
-function isAdmin(name){
-  const u = ALLOWED_NAMES.find(x => x.name === name);
-  return !!(u && u.admin);
-}
+function isAdmin(name){ const u = ALLOWED_NAMES.find(x => x.name === name); return !!(u && u.admin); }
 
 /* ============ КОНСТАНТЫ СИНХРОНИЗАЦИИ ============ */
-const SYNC_INTERVAL_MS      = 30000;   // GET раз в 30 сек
-const PRESENCE_HEARTBEAT_MS = 300000;  // heartbeat раз в 5 мин
-const PRESENCE_STALE_MS     = 420000;  // «онлайн» живёт 7 мин без обновлений
-const EDITING_LOCK_MS       = 900000;  // лок редактирования — 15 мин
-const PUSH_THROTTLE_MS      = 60000;   // не чаще 1 POST в 60 сек
+const SYNC_INTERVAL_MS      = 30000;
+const PRESENCE_HEARTBEAT_MS = 300000;
+const PRESENCE_STALE_MS     = 420000;
+const EDITING_LOCK_MS       = 900000;
+const PUSH_THROTTLE_MS      = 60000;
+const TOMBSTONE_TTL_MS      = 30 * 24 * 60 * 60 * 1000;
 
 /* ============ STATE ============ */
-const LS_STATE = 'shopping-list-v4';
+const LS_STATE = 'shopping-list-v5';
 const LS_APIKEY = 'jsonbox-apikey';
 const LS_NAME = 'sl-name';
 const LS_POST_COUNT = 'jsonbox-post-count';
+const LS_THEME = 'sl-theme';
+const LS_LAST_BACKUP = 'sl-last-backup';
 const CLIENT_ID = sessionStorage.getItem('sl-client-id')
   || (() => { const id = 'c-' + Math.random().toString(36).slice(2, 10);
               sessionStorage.setItem('sl-client-id', id); return id; })();
 
 let currentName = localStorage.getItem(LS_NAME) || '';
 if (currentName && !ALLOWED_NAME_STRINGS.includes(currentName)) {
-  currentName = '';
-  localStorage.removeItem(LS_NAME);
+  currentName = ''; localStorage.removeItem(LS_NAME);
 }
 
 function emptyState(){
   return { recipes: [], plan: [], stock: {}, presence: {}, lastSeen: {},
-           lastRecipeId: null, postResetHour: 0, updatedAt: 0 };
+           lastRecipeId: null, postResetHour: 0,
+           deletedRecipes: {}, deletedPlan: {}, updatedAt: 0 };
 }
 let state = (() => {
   try {
@@ -382,6 +391,8 @@ let state = (() => {
       if (s && s.recipes) {
         if (!s.presence) s.presence = {};
         if (!s.lastSeen) s.lastSeen = {};
+        if (!s.deletedRecipes) s.deletedRecipes = {};
+        if (!s.deletedPlan) s.deletedPlan = {};
         return s;
       }
     }
@@ -389,11 +400,7 @@ let state = (() => {
   return emptyState();
 })();
 
-if (typeof state.postResetHour !== 'number') {
-  const old = localStorage.getItem('jsonbox-post-reset-hour');
-  state.postResetHour = old === null ? 0 : parseInt(old, 10) || 0;
-  localStorage.removeItem('jsonbox-post-reset-hour');
-}
+if (typeof state.postResetHour !== 'number') state.postResetHour = 0;
 
 let apiKey = localStorage.getItem(LS_APIKEY) || '';
 let remoteLoaded = false;
@@ -401,193 +408,341 @@ let pushTimer = null;
 let lastPushFire = 0;
 let editingRecipe = null;
 let activeTab = 'all';
+let searchQuery = '';
+let shopState = null; // { items: [...] }
+
+/* ============ ТЕМА ============ */
+function applyTheme(){
+  const t = localStorage.getItem(LS_THEME) || 'dark';
+  document.body.classList.toggle('light', t === 'light');
+  document.getElementById('theme-btn').textContent = t === 'light' ? '☀️' : '🌙';
+}
+document.getElementById('theme-btn').addEventListener('click', () => {
+  const cur = localStorage.getItem(LS_THEME) || 'dark';
+  localStorage.setItem(LS_THEME, cur === 'dark' ? 'light' : 'dark');
+  applyTheme();
+});
+
+/* ============ TOAST ============ */
+let toastTimer = null;
+function showToast(msg, kind){
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = 'toast show' + (kind ? ' ' + kind : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 4000);
+}
+
+/* ============ КОПИРОВАНИЕ ============ */
+async function copyText(text){
+  try {
+    if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+    else {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    showToast('Скопировано');
+    return true;
+  } catch(e){ showToast('Не удалось скопировать', 'warn'); return false; }
+}
 
 /* ============ POST COUNTER ============ */
 function getPostResetHour(){
   return (state && typeof state.postResetHour === 'number') ? state.postResetHour : 0;
 }
 function nextResetTime(){
-  const hour = getPostResetHour();
-  const now = new Date();
-  const next = new Date(now);
-  next.setHours(hour, 0, 0, 0);
-  if (next <= now) next.setDate(next.getDate() + 1);
-  return next.getTime();
+  const h = getPostResetHour(); const now = new Date();
+  const n = new Date(now); n.setHours(h, 0, 0, 0);
+  if (n <= now) n.setDate(n.getDate() + 1);
+  return n.getTime();
 }
 function getPostCount(){
-  const currentHour = getPostResetHour();
-  const now = Date.now();
+  const h = getPostResetHour(); const now = Date.now();
   try {
     const raw = localStorage.getItem(LS_POST_COUNT);
-    if (!raw) return { count: 0, resetAt: nextResetTime(), hour: currentHour };
-    const data = JSON.parse(raw);
-    if (typeof data.count !== 'number' || typeof data.resetAt !== 'number' || typeof data.hour !== 'number') {
-      return { count: 0, resetAt: nextResetTime(), hour: currentHour };
-    }
-    if (now >= data.resetAt) {
-      data.count = 0; data.hour = currentHour; data.resetAt = nextResetTime();
-    } else if (data.hour !== currentHour) {
-      data.hour = currentHour; data.resetAt = nextResetTime();
-    }
-    return data;
-  } catch(e) { return { count: 0, resetAt: nextResetTime(), hour: currentHour }; }
+    if (!raw) return { count: 0, resetAt: nextResetTime(), hour: h };
+    const d = JSON.parse(raw);
+    if (typeof d.count !== 'number' || typeof d.resetAt !== 'number' || typeof d.hour !== 'number')
+      return { count: 0, resetAt: nextResetTime(), hour: h };
+    if (now >= d.resetAt) { d.count = 0; d.hour = h; d.resetAt = nextResetTime(); }
+    else if (d.hour !== h) { d.hour = h; d.resetAt = nextResetTime(); }
+    return d;
+  } catch(e){ return { count: 0, resetAt: nextResetTime(), hour: h }; }
 }
 function incrementPostCount(){
-  const data = getPostCount();
-  data.count += 1;
-  data.resetAt = nextResetTime();
-  data.hour = getPostResetHour();
-  localStorage.setItem(LS_POST_COUNT, JSON.stringify(data));
+  const d = getPostCount(); d.count += 1;
+  d.resetAt = nextResetTime(); d.hour = getPostResetHour();
+  localStorage.setItem(LS_POST_COUNT, JSON.stringify(d));
   updatePostCounterUI();
 }
 function updatePostCounterUI(){
-  const el = document.getElementById('post-counter');
-  if (!el) return;
-  const data = getPostCount();
-  const mins = Math.max(0, Math.ceil((data.resetAt - Date.now()) / 60000));
+  const el = document.getElementById('post-counter'); if (!el) return;
+  const d = getPostCount();
+  const mins = Math.max(0, Math.ceil((d.resetAt - Date.now()) / 60000));
   const hrs = Math.floor(mins / 60), rem = mins % 60;
-  const resetText = hrs > 0 ? `${hrs} ч ${rem} мин` : `${rem} мин`;
-  const cls = data.count >= 1000 ? 'danger' : data.count >= 900 ? 'warn' : 'muted';
+  const rt = hrs > 0 ? `${hrs} ч ${rem} мин` : `${rem} мин`;
+  const cls = d.count >= 1000 ? 'danger' : d.count >= 900 ? 'warn' : 'muted';
   el.className = cls;
-  el.textContent = `POST сегодня: ${data.count} / 1000 · до сброса: ${resetText}`;
+  el.textContent = `POST сегодня: ${d.count} / 1000 (это устройство) · до сброса: ${rt}`;
 }
 
 /* ============ API ============ */
 const API_URL = 'https://jsonbox.ru/api.php';
 async function apiGet(){
-  if(!apiKey) return null;
-  const res = await fetch(`${API_URL}?action=get`, {
-    headers: { 'Authorization': `Bearer ${apiKey}` }
-  });
-  if(!res.ok) throw new Error('get failed ' + res.status);
+  if (!apiKey) return null;
+  const res = await fetch(`${API_URL}?action=get`, { headers: { 'Authorization': `Bearer ${apiKey}` } });
+  if (!res.ok) throw new Error('get failed ' + res.status);
   const json = await res.json();
   return json.data !== undefined ? json.data : json;
 }
 async function apiStore(data){
-  if(!apiKey) return;
+  if (!apiKey) return;
   const res = await fetch(`${API_URL}?action=store`, {
-    method:'POST',
-    headers:{ 'Content-Type':'application/json', 'Authorization': `Bearer ${apiKey}` },
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
     body: JSON.stringify({ data })
   });
-  if(!res.ok) throw new Error('store failed ' + res.status);
+  if (!res.ok) throw new Error('store failed ' + res.status);
   incrementPostCount();
 }
 
-/* ============ PUSH (true throttle) ============ */
+/* ============ HUMANIZE ERROR ============ */
+function humanizeError(e){
+  const msg = (e && e.message) || String(e);
+  if (msg.includes('429')) return 'Сервис временно ограничил запросы. Повторим автоматически.';
+  if (msg.includes('401') || msg.includes('403')) return 'Ключ JsonBox неверный или истёк. Проверьте в настройках.';
+  if (msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('TypeError'))
+    return 'Нет связи с сервером. Проверьте интернет.';
+  return 'Ошибка сохранения: ' + msg;
+}
+
+/* ============ RETRY ============ */
+let retryCount = 0;
+let retryTimer = null;
+function resetRetry(){
+  retryCount = 0;
+  if (retryTimer){ clearTimeout(retryTimer); retryTimer = null; }
+}
+function handlePushError(e){
+  setSyncStatus('⚠️ ' + humanizeError(e));
+  if (retryTimer) clearTimeout(retryTimer);
+  retryCount++;
+  if (retryCount > 5){ retryCount = 0; return; }
+  const delay = Math.min(30000, 2000 * Math.pow(2, retryCount - 1));
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    pushNow().then(ok => {
+      if (ok) setSyncStatus('☁️ Синхронизировано');
+    });
+  }, delay);
+}
+
+/* ============ SMART MERGE ============ */
+function smartMerge(remote, local){
+  const now = Date.now();
+  const remoteRecipes = Array.isArray(remote.recipes) ? remote.recipes : [];
+  const localRecipes = Array.isArray(local.recipes) ? local.recipes : [];
+
+  // Рецепты: union by id, newer updatedAt wins per recipe
+  const recipeMap = new Map();
+  for (const r of [...remoteRecipes, ...localRecipes]) {
+    if (!r || !r.id) continue;
+    const ex = recipeMap.get(r.id);
+    if (!ex || (r.updatedAt || 0) > (ex.updatedAt || 0)) recipeMap.set(r.id, r);
+  }
+
+  // Tombstones for deleted recipes
+  const deletedRecipes = {};
+  for (const src of [remote.deletedRecipes || {}, local.deletedRecipes || {}]) {
+    for (const [id, ts] of Object.entries(src)) {
+      deletedRecipes[id] = Math.max(deletedRecipes[id] || 0, ts);
+    }
+  }
+  // Cleanup old tombstones
+  const cutoff = now - TOMBSTONE_TTL_MS;
+  for (const [id, ts] of Object.entries(deletedRecipes)) {
+    if (ts < cutoff) delete deletedRecipes[id];
+  }
+
+  // Apply tombstones
+  const finalRecipes = [];
+  for (const [id, r] of recipeMap.entries()) {
+    const delTs = deletedRecipes[id];
+    if (delTs && delTs > (r.updatedAt || 0)) continue; // deleted after last update
+    finalRecipes.push(r);
+  }
+
+  // Plan: union by recipeId, use addedAt for tombstone comparison
+  const planMap = new Map();
+  for (const p of [...(remote.plan || []), ...(local.plan || [])]) {
+    if (!p || !p.recipeId) continue;
+    const ex = planMap.get(p.recipeId);
+    if (!ex || (p.addedAt || 0) > (ex.addedAt || 0)) planMap.set(p.recipeId, p);
+  }
+  const deletedPlan = {};
+  for (const src of [remote.deletedPlan || {}, local.deletedPlan || {}]) {
+    for (const [id, ts] of Object.entries(src)) {
+      deletedPlan[id] = Math.max(deletedPlan[id] || 0, ts);
+    }
+  }
+  for (const [id, ts] of Object.entries(deletedPlan)) {
+    if (ts < cutoff) delete deletedPlan[id];
+  }
+  const finalPlan = [];
+  for (const [recipeId, p] of planMap.entries()) {
+    // Recipe must exist
+    if (!finalRecipes.find(r => r.id === recipeId)) continue;
+    const delTs = deletedPlan[recipeId];
+    if (delTs && delTs > (p.addedAt || 0)) continue; // removed after added
+    finalPlan.push(p);
+  }
+
+  // Stock: union per-key, newer state's stock overrides
+  const newerState = (remote.updatedAt || 0) >= (local.updatedAt || 0) ? remote : local;
+  const olderState = newerState === remote ? local : remote;
+  const stock = { ...(olderState.stock || {}), ...(newerState.stock || {}) };
+
+  // Presence: newer ts per client
+  const presence = {};
+  const allClientIds = new Set([...Object.keys(remote.presence || {}), ...Object.keys(local.presence || {})]);
+  for (const cid of allClientIds) {
+    const rv = (remote.presence || {})[cid];
+    const lv = (local.presence || {})[cid];
+    let winner = rv;
+    if (!rv) winner = lv;
+    else if (lv && lv.ts > rv.ts) winner = lv;
+    if (winner && (now - winner.ts) < PRESENCE_STALE_MS) presence[cid] = winner;
+  }
+
+  // lastSeen: max
+  const lastSeen = {};
+  for (const [k, v] of Object.entries({...(remote.lastSeen||{}), ...(local.lastSeen||{})})) {
+    lastSeen[k] = Math.max(lastSeen[k] || 0, v);
+  }
+
+  return {
+    recipes: finalRecipes,
+    plan: finalPlan,
+    stock,
+    presence,
+    lastSeen,
+    lastRecipeId: newerState.lastRecipeId || local.lastRecipeId || null,
+    postResetHour: newerState.postResetHour ?? local.postResetHour ?? 0,
+    deletedRecipes,
+    deletedPlan,
+    updatedAt: Math.max(remote.updatedAt || 0, local.updatedAt || 0)
+  };
+}
+
+/* ============ SAVE / PUSH ============ */
+function saveToLocal(){
+  state.updatedAt = Date.now();
+  localStorage.setItem(LS_STATE, JSON.stringify(state));
+}
+
+async function pushNow(){
+  if (!apiKey) return true;
+  // GET + merge
+  try {
+    const remote = await apiGet();
+    if (remote) {
+      state = smartMerge(remote, state);
+      saveToLocal();
+      render();
+    }
+  } catch(e){ console.warn('GET before push failed', e); }
+  saveToLocal();
+  try {
+    await apiStore(state);
+    lastPushFire = Date.now();
+    resetRetry();
+    setSyncStatus('☁️ Синхронизировано');
+    return true;
+  } catch(e) {
+    handlePushError(e);
+    return false;
+  }
+}
+
 function schedulePush(){
-  if(!apiKey) return;
+  if (!apiKey) return;
   clearTimeout(pushTimer);
   const now = Date.now();
   const elapsed = now - lastPushFire;
-  let wait;
-  if (elapsed >= PUSH_THROTTLE_MS) {
-    wait = 800; // короткая задержка, чтобы не спамить при быстрых правках
-  } else {
-    wait = PUSH_THROTTLE_MS - elapsed;
-  }
+  const wait = elapsed >= PUSH_THROTTLE_MS ? 800 : PUSH_THROTTLE_MS - elapsed;
   pushTimer = setTimeout(() => {
-    if (document.hidden) return; // не шлём, когда вкладка скрыта
-    doPush();
+    if (document.hidden) return;
+    pushNow();
   }, wait);
 }
-async function doPush(){
-  lastPushFire = Date.now();
-  try {
-    await apiStore(state);
-  } catch(e){
-    console.warn('push error', e);
-    setSyncStatus('⚠️ Не удалось сохранить: ' + e.message);
-  }
+
+function save(){ saveToLocal(); schedulePush(); }
+
+async function commit(){
+  saveToLocal();
+  render();
+  await pushNow();
 }
 
 /* ============ SYNC ============ */
 let syncing = false;
 async function syncFromServer(force=false){
-  if(!apiKey || syncing) return;
+  if (!apiKey || syncing) return;
   syncing = true;
   try {
     const remote = await apiGet();
-    if(!remote){ remoteLoaded = true; return; }
-    if(force || (remote.updatedAt || 0) > (state.updatedAt || 0)){
-      state = mergeState(remote, state);
-      localStorage.setItem(LS_STATE, JSON.stringify(state));
+    if (!remote){ remoteLoaded = true; return; }
+    if (force || (remote.updatedAt || 0) > (state.updatedAt || 0)) {
+      state = smartMerge(remote, state);
+      saveToLocal();
       render();
     }
     remoteLoaded = true;
-  } catch(e){
+  } catch(e) {
     console.warn('sync error', e);
-    setSyncStatus('⚠️ Нет связи с JsonBox: ' + e.message);
+    setSyncStatus('⚠️ ' + humanizeError(e));
   } finally { syncing = false; }
 }
-function mergeState(remote, local){
-  const base = (remote.updatedAt || 0) >= (local.updatedAt || 0) ? remote : local;
-  const merged = JSON.parse(JSON.stringify(base));
-  const now = Date.now();
-  merged.presence = {};
-  for (const [k, v] of Object.entries({...(remote.presence||{}), ...(local.presence||{})})) {
-    if (v && (now - v.ts) < PRESENCE_STALE_MS) {
-      const existing = merged.presence[k];
-      if (!existing || v.ts > existing.ts) merged.presence[k] = v;
-    }
-  }
-  merged.lastSeen = {};
-  for (const [k, v] of Object.entries({...(remote.lastSeen||{}), ...(local.lastSeen||{})})) {
-    merged.lastSeen[k] = Math.max(merged.lastSeen[k] || 0, v);
-  }
-  if (!merged.lastRecipeId && local.lastRecipeId) merged.lastRecipeId = local.lastRecipeId;
-  if (typeof merged.postResetHour !== 'number') {
-    merged.postResetHour = (local.postResetHour ?? remote.postResetHour ?? 0);
-  }
-  return merged;
-}
-function save(){
-  state.updatedAt = Date.now();
-  localStorage.setItem(LS_STATE, JSON.stringify(state));
-  schedulePush();
-}
-function commit(){ save(); render(); }
 
 /* ============ PRESENCE ============ */
+function updatePresenceState(){
+  if (!apiKey || !currentName) return;
+  const now = Date.now();
+  state.presence[CLIENT_ID] = { name: currentName, ts: now, editingRecipe: null, editingUntil: null };
+  state.lastSeen[currentName] = now;
+}
 function touchPresence(force = false){
-  if(!apiKey || !currentName) return;
+  if (!apiKey || !currentName) return;
   const now = Date.now();
   const prev = state.presence[CLIENT_ID] || {};
   const stillEditing = prev.editingRecipe && (prev.editingUntil || 0) > now;
-
   state.presence[CLIENT_ID] = {
-    name: currentName,
-    ts: now,
+    name: currentName, ts: now,
     editingRecipe: stillEditing ? prev.editingRecipe : null,
     editingUntil: stillEditing ? prev.editingUntil : null
   };
   state.lastSeen[currentName] = now;
-
   for (const [k, v] of Object.entries(state.presence)) {
     if (now - v.ts > PRESENCE_STALE_MS) delete state.presence[k];
   }
-
   updatePresenceUI();
   renderPresenceModal();
   lockForm();
-
   if (document.hidden && !force) return;
   schedulePush();
 }
 function refreshEditLock(){
-  if(!currentName || !apiKey) return;
+  if (!currentName || !apiKey) return;
   const now = Date.now();
-  state.presence[CLIENT_ID] = {
-    name: currentName,
-    ts: now,
-    editingRecipe: editingRecipe,
-    editingUntil: now + EDITING_LOCK_MS
-  };
+  state.presence[CLIENT_ID] = { name: currentName, ts: now,
+    editingRecipe: editingRecipe, editingUntil: now + EDITING_LOCK_MS };
   state.lastSeen[currentName] = now;
   schedulePush();
 }
 function clearEditLock(){
-  if(!state.presence[CLIENT_ID]) return;
+  if (!state.presence[CLIENT_ID]) return;
   delete state.presence[CLIENT_ID].editingRecipe;
   delete state.presence[CLIENT_ID].editingUntil;
   schedulePush();
@@ -595,13 +750,8 @@ function clearEditLock(){
 function isLockedByOther(){
   const now = Date.now();
   for (const [id, v] of Object.entries(state.presence)) {
-    if (id !== CLIENT_ID
-        && v.editingRecipe
-        && (v.editingUntil || 0) > now
-        && (now - v.ts) < PRESENCE_STALE_MS
-        && v.name !== currentName) {
-      return v;
-    }
+    if (id !== CLIENT_ID && v.editingRecipe && (v.editingUntil || 0) > now
+        && (now - v.ts) < PRESENCE_STALE_MS && v.name !== currentName) return v;
   }
   return null;
 }
@@ -609,25 +759,18 @@ function updatePresenceUI(){
   const badge = document.getElementById('presence-badge');
   const now = Date.now();
   const onlineNames = [...new Set(
-    Object.values(state.presence)
-      .filter(v => (now - v.ts) < PRESENCE_STALE_MS)
-      .map(v => v.name)
+    Object.values(state.presence).filter(v => (now - v.ts) < PRESENCE_STALE_MS).map(v => v.name)
   )];
   const others = onlineNames.filter(n => n !== currentName);
   if (currentName) {
-    if (others.length === 0) {
-      badge.textContent = `👥 ${currentName}`;
-      badge.classList.remove('active');
-    } else {
+    if (others.length === 0) { badge.textContent = `👥 ${currentName}`; badge.classList.remove('active'); }
+    else {
       const shown = others.slice(0, 2).join(', ');
       const extra = others.length > 2 ? ` +${others.length - 2}` : '';
       badge.textContent = `👥 ${currentName} · ${shown}${extra}`;
       badge.classList.add('active');
     }
-  } else {
-    badge.textContent = '👥 —';
-    badge.classList.remove('active');
-  }
+  } else { badge.textContent = '👥 —'; badge.classList.remove('active'); }
 }
 function lockForm(){
   const lock = isLockedByOther();
@@ -650,8 +793,7 @@ function aggregateAll(){
     const r = state.recipes.find(x => x.id === p.recipeId);
     if (!r) continue;
     for (const ing of r.ings) {
-      const name = (ing.name || '').trim();
-      if (!name) continue;
+      const name = (ing.name || '').trim(); if (!name) continue;
       const n = normalizeQty(ing.qty, ing.unit);
       const base = n.base || 'pcs';
       const k = name.toLowerCase() + '|' + base;
@@ -669,8 +811,7 @@ function aggregateCurrent(){
   if (!r) return [];
   const map = new Map();
   for (const ing of r.ings) {
-    const name = (ing.name || '').trim();
-    if (!name) continue;
+    const name = (ing.name || '').trim(); if (!name) continue;
     const n = normalizeQty(ing.qty, ing.unit);
     const base = n.base || 'pcs';
     const k = name.toLowerCase() + '|' + base;
@@ -694,14 +835,16 @@ function render(){
   updatePresenceUI();
   renderPresenceModal();
   updatePostCounterUI();
+  if (shopState) renderShop();
 }
+
 function renderPlan(){
   const el = document.getElementById('plan');
   const rows = aggregateForTab();
   if (!rows.length) {
     const msg = activeTab === 'current'
-      ? 'Текущий рецепт не выбран. Сохраните или отредактируйте рецепт — он появится здесь.'
-      : 'Пока ничего не выбрано. Добавьте рецепты в план ниже.';
+      ? 'Текущий рецепт не выбран. Сохраните или отредактируйте рецепт.'
+      : 'Пока ничего не выбрано. Добавьте рецепты в план.';
     el.innerHTML = `<p class="muted">${msg}</p>`;
     return;
   }
@@ -716,13 +859,12 @@ function renderPlan(){
         <tr data-key="${escapeHtml(r.key)}" data-need="${r.need}" data-base="${r.base}">
           <td>${escapeHtml(r.name)}</td>
           <td class="num">${prettyQty(r.need, r.base)}</td>
-          <td class="num"><input type="number" step="any" min="0" value="${r.have}" data-stock></td>
+          <td class="num"><input type="number" step="any" min="0" value="${r.have}" data-stock placeholder="${BASE_LABEL[r.base] || ''}" title="введите в ${BASE_LABEL[r.base] || 'ед.'}"></td>
           <td class="num buy-cell ${r.buy > 0 ? 'warn' : 'ok'}">${prettyQty(r.buy, r.base)}</td>
         </tr>`).join('')}
       </tbody>
     </table>`;
-  el.querySelectorAll('input[data-stock]').forEach(inp =>
-    inp.addEventListener('input', onStockInput));
+  el.querySelectorAll('input[data-stock]').forEach(inp => inp.addEventListener('input', onStockInput));
 }
 function onStockInput(e){
   const tr = e.target.closest('tr');
@@ -737,13 +879,22 @@ function onStockInput(e){
   cell.className = 'num buy-cell ' + (buy > 0 ? 'warn' : 'ok');
   save();
 }
+
 function renderRecipes(){
   const el = document.getElementById('recipes');
-  if (!state.recipes.length) {
-    el.innerHTML = '<p class="muted">Рецептов пока нет — добавьте первый ниже.</p>';
+  let recipes = state.recipes;
+  if (searchQuery) {
+    const q = searchQuery.toLowerCase();
+    recipes = recipes.filter(r =>
+      r.name.toLowerCase().includes(q) ||
+      r.ings.some(i => (i.name || '').toLowerCase().includes(q))
+    );
+  }
+  if (!recipes.length) {
+    el.innerHTML = `<p class="muted">${searchQuery ? 'Ничего не найдено.' : 'Рецептов пока нет — добавьте первый ниже.'}</p>`;
     return;
   }
-  el.innerHTML = state.recipes.map(r => {
+  el.innerHTML = recipes.map(r => {
     const p = state.plan.find(p => p.recipeId === r.id);
     const ingsHtml = r.ings.map(i => {
       const qty = formatQtyWithUnit(i.qty, i.unit);
@@ -761,13 +912,12 @@ function renderRecipes(){
         <div style="flex:1;min-width:200px">
           <strong>${escapeHtml(r.name)}</strong>
           <div class="recipe-meta">${meta}</div>
-          <div class="muted" style="font-size:12px;overflow:hidden;
-               text-overflow:ellipsis;white-space:nowrap">${ingsHtml}</div>
+          <div class="recipe-ings">${ingsHtml}</div>
         </div>
         <div class="row" style="flex-shrink:0;flex-wrap:wrap">
           ${p ? `
             <input type="number" step="0.5" min="0.5" value="${p.servings}"
-                   style="width:70px" data-servings title="Порции / множитель">
+                   style="width:60px" data-servings title="Множитель"> <span class="muted" style="font-size:12px">×</span>
             <button class="ghost" data-remove-plan>Убрать</button>
           ` : `<button data-add-plan>+ В план</button>`}
           <button class="ghost" data-edit-recipe title="Редактировать">✎</button>
@@ -777,39 +927,132 @@ function renderRecipes(){
   }).join('');
 }
 
-/* ============ ОБРАБОТЧИКИ ============ */
-document.getElementById('recipes').addEventListener('click', e => {
+/* ============ РЕЖИМ МАГАЗИНА ============ */
+document.getElementById('shop-mode-btn').onclick = () => {
+  if (shopState) { exitShopMode(); return; }
+  const rows = aggregateForTab().filter(r => r.buy > 0);
+  if (!rows.length) { showToast('Нечего покупать — всё есть дома.'); return; }
+  shopState = {
+    items: rows.map(r => ({
+      key: r.key, name: r.name, base: r.base,
+      need: r.need, originalStock: r.have, buy: r.buy,
+      checked: false
+    }))
+  };
+  document.getElementById('plan').classList.add('hidden');
+  document.getElementById('shop').classList.remove('hidden');
+  document.getElementById('shop-mode-btn').textContent = '🏠 Домой';
+  document.getElementById('shop-mode-btn').classList.add('active');
+  renderShop();
+};
+
+function exitShopMode(){
+  shopState = null;
+  document.getElementById('plan').classList.remove('hidden');
+  document.getElementById('shop').classList.add('hidden');
+  document.getElementById('shop-mode-btn').textContent = '🛒 В магазин';
+  document.getElementById('shop-mode-btn').classList.remove('active');
+  renderPlan();
+}
+
+function renderShop(){
+  if (!shopState) return;
+  const el = document.getElementById('shop-list');
+  const remaining = shopState.items.filter(i => !i.checked).length;
+  document.getElementById('shop-remaining').textContent = remaining;
+  el.innerHTML = shopState.items.map((item, idx) => `
+    <div class="shop-item ${item.checked ? 'done' : ''}" data-idx="${idx}">
+      <div class="shop-check">${item.checked ? '✓' : ''}</div>
+      <div style="flex:1">
+        <div class="shop-name">${escapeHtml(item.name)}</div>
+        <div class="shop-qty">${item.checked ? '✓ куплено' : prettyQty(item.buy, item.base)}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+document.getElementById('shop-list').addEventListener('click', e => {
+  const item = e.target.closest('.shop-item');
+  if (!item || !shopState) return;
+  const idx = parseInt(item.dataset.idx, 10);
+  const sItem = shopState.items[idx];
+  if (!sItem) return;
+  if (sItem.checked) {
+    sItem.checked = false;
+    state.stock[sItem.key] = sItem.originalStock;
+  } else {
+    sItem.checked = true;
+    state.stock[sItem.key] = sItem.need;
+  }
+  save();
+  renderShop();
+});
+
+document.getElementById('shop-exit').onclick = exitShopMode;
+
+document.getElementById('shop-copy').onclick = () => {
+  if (!shopState) return;
+  const text = shopState.items
+    .filter(i => !i.checked)
+    .map(i => `${i.name} — ${prettyQty(i.buy, i.base)}`)
+    .join('\n');
+  if (!text) { showToast('Всё уже куплено'); return; }
+  copyText(text);
+};
+
+/* ============ ОБРАБОТЧИКИ РЕЦЕПТОВ ============ */
+function ensureNotLocked(){
+  if (isLockedByOther()) {
+    showToast('🔒 Сейчас другой пользователь вносит изменения. Подождите.', 'warn');
+    return false;
+  }
+  return true;
+}
+
+document.getElementById('recipes').addEventListener('click', async e => {
   const card = e.target.closest('.recipe-card');
   if (!card) return;
   const id = card.dataset.id;
   if (e.target.matches('[data-add-plan]')) {
+    if (!ensureNotLocked()) return;
     if (!state.plan.some(p => p.recipeId === id))
-      state.plan.push({ recipeId: id, servings: 1 });
-    commit();
+      state.plan.push({ recipeId: id, servings: 1, addedAt: Date.now() });
+    if (state.deletedPlan) delete state.deletedPlan[id];
+    await commit();
   } else if (e.target.matches('[data-remove-plan]')) {
+    if (!ensureNotLocked()) return;
     state.plan = state.plan.filter(p => p.recipeId !== id);
-    commit();
+    if (!state.deletedPlan) state.deletedPlan = {};
+    state.deletedPlan[id] = Date.now();
+    await commit();
   } else if (e.target.matches('[data-edit-recipe]')) {
     if (!currentName) return;
     if (isLockedByOther()) return;
     startEditing(id);
   } else if (e.target.matches('[data-delete-recipe]')) {
-    requestDeleteRecipe(id);
+    await requestDeleteRecipe(id);
   }
 });
-document.getElementById('recipes').addEventListener('change', e => {
+document.getElementById('recipes').addEventListener('change', async e => {
   if (e.target.matches('[data-servings]')) {
+    if (!ensureNotLocked()) return;
     const card = e.target.closest('.recipe-card');
     const p = state.plan.find(p => p.recipeId === card.dataset.id);
     if (p) {
       p.servings = Math.max(0.5, parseFloat(e.target.value) || 1);
-      commit();
+      await commit();
     }
   }
 });
 
+document.getElementById('recipe-search').addEventListener('input', e => {
+  searchQuery = e.target.value.trim();
+  renderRecipes();
+});
+
 /* ============ УДАЛЕНИЕ ============ */
-function requestDeleteRecipe(id){
+async function requestDeleteRecipe(id){
+  if (!ensureNotLocked()) return;
   const r = state.recipes.find(x => x.id === id);
   if (!r) return;
   const owner = r.createdBy || null;
@@ -829,12 +1072,14 @@ function requestDeleteRecipe(id){
   }
   state.recipes = state.recipes.filter(x => x.id !== id);
   state.plan = state.plan.filter(p => p.recipeId !== id);
+  if (!state.deletedRecipes) state.deletedRecipes = {};
+  state.deletedRecipes[id] = Date.now();
   if (editingRecipe === id) {
     editingRecipe = null;
     resetForm();
     clearEditLock();
   }
-  commit();
+  await commit();
 }
 
 /* ============ РЕДАКТИРОВАНИЕ ============ */
@@ -902,8 +1147,7 @@ document.getElementById('add-ing-row').onclick = () => {
 document.getElementById('add-recipe-panel').addEventListener('input', (e) => {
   if (!currentName) return;
   if (!e.target.matches('input, select, textarea')) return;
-  const lock = isLockedByOther();
-  if (lock) { e.target.blur(); lockForm(); return; }
+  if (isLockedByOther()) { e.target.blur(); lockForm(); return; }
   if (!editingRecipe) editingRecipe = '__new__';
   refreshEditLock();
   lockForm();
@@ -916,11 +1160,21 @@ document.getElementById('add-recipe-panel').addEventListener('focusin', (e) => {
   refreshEditLock();
   lockForm();
 });
-document.getElementById('save-recipe').onclick = () => {
+
+document.getElementById('save-recipe').onclick = async () => {
   if (!currentName) { alert('Сначала представьтесь'); return; }
   if (isLockedByOther()) { alert('Сейчас рецепт вносит другой пользователь'); return; }
   const name = document.getElementById('recipe-name').value.trim();
   if (!name) { alert('Введите название рецепта'); return; }
+
+  // Duplicate check (only for new recipes)
+  if (!editingRecipe || editingRecipe === '__new__') {
+    const dup = state.recipes.find(r => r.name.toLowerCase() === name.toLowerCase());
+    if (dup) {
+      if (!confirm(`Рецепт «${name}» уже есть (создал ${dup.createdBy}). Всё равно добавить?`)) return;
+    }
+  }
+
   const rows = [...document.querySelectorAll('#ing-list .ing-row')];
   const ingsInput = rows.map(row => ({
     name: row.querySelector('.ing-name').value.trim(),
@@ -942,36 +1196,36 @@ document.getElementById('save-recipe').onclick = () => {
       if (!oldIng) return { ...base, addedBy: currentName, addedAt: Date.now() };
       const changed = oldIng.qty !== i.qty || oldIng.unit !== i.unit;
       if (changed) {
-        return { ...base,
-          addedBy: oldIng.addedBy || i._oldAddedBy || null,
-          addedAt: oldIng.addedAt || null,
-          updatedBy: currentName, updatedAt: Date.now() };
+        return { ...base, addedBy: oldIng.addedBy || i._oldAddedBy || null,
+          addedAt: oldIng.addedAt || null, updatedBy: currentName, updatedAt: Date.now() };
       }
       return { ...base, addedBy: oldIng.addedBy, addedAt: oldIng.addedAt,
                updatedBy: oldIng.updatedBy, updatedAt: oldIng.updatedAt };
     });
     state.recipes[idx] = { ...old, name, ings: newIngs,
       updatedBy: currentName, updatedAt: Date.now(),
-      createdBy: old.createdBy || currentName,
-      createdAt: old.createdAt || Date.now() };
+      createdBy: old.createdBy || currentName, createdAt: old.createdAt || Date.now() };
     state.lastRecipeId = editingRecipe;
   } else {
     const newId = uid();
     state.recipes.push({
       id: newId, name,
-      ings: ingsInput.map(i => ({
-        name: i.name, qty: i.qty, unit: i.unit,
-        addedBy: currentName, addedAt: Date.now()
-      })),
+      ings: ingsInput.map(i => ({ name: i.name, qty: i.qty, unit: i.unit,
+        addedBy: currentName, addedAt: Date.now() })),
       createdBy: currentName, createdAt: Date.now()
     });
     state.lastRecipeId = newId;
   }
+
+  // Clear edit state + presence
+  editingRecipe = null;
+  updatePresenceState();
   resetForm();
-  clearEditLock();
-  commit();
-  touchPresence();
+  render();
+  await commit();
+  showToast('Рецепт сохранён');
 };
+
 document.getElementById('cancel-edit-btn').onclick = () => {
   resetForm();
   clearEditLock();
@@ -986,20 +1240,13 @@ document.getElementById('import-text-btn').onclick = () => {
   document.getElementById('import-modal').classList.remove('hidden');
   setTimeout(() => document.getElementById('recipe-text-input').focus(), 50);
 };
-document.getElementById('import-close').onclick = () => {
-  document.getElementById('import-modal').classList.add('hidden');
-};
-document.getElementById('import-cancel').onclick = () => {
-  document.getElementById('import-modal').classList.add('hidden');
-};
+document.getElementById('import-close').onclick = () => document.getElementById('import-modal').classList.add('hidden');
+document.getElementById('import-cancel').onclick = () => document.getElementById('import-modal').classList.add('hidden');
 document.getElementById('import-apply').onclick = () => {
   const text = document.getElementById('recipe-text-input').value.trim();
   if (!text) { alert('Вставьте текст рецепта'); return; }
   const parsed = parseRecipeText(text);
-  if (!parsed.ings.length) {
-    alert('Не удалось распознать ингредиенты. Проверьте формат.');
-    return;
-  }
+  if (!parsed.ings.length) { alert('Не удалось распознать ингредиенты.'); return; }
   document.getElementById('import-modal').classList.add('hidden');
   resetForm();
   document.getElementById('recipe-name').value = parsed.name;
@@ -1023,19 +1270,14 @@ function openNameModal(){
   document.getElementById('name-error').textContent = '';
   setTimeout(() => document.getElementById('name-input').focus(), 50);
 }
-function closeNameModal(){
-  document.getElementById('name-modal').classList.add('hidden');
-}
+function closeNameModal(){ document.getElementById('name-modal').classList.add('hidden'); }
 document.getElementById('name-submit').onclick = submitName;
-document.getElementById('name-input').addEventListener('keydown', e => {
-  if (e.key === 'Enter') submitName();
-});
+document.getElementById('name-input').addEventListener('keydown', e => { if (e.key === 'Enter') submitName(); });
 function submitName(){
   const val = document.getElementById('name-input').value.trim();
   if (!val) { document.getElementById('name-error').textContent = 'Введите имя'; return; }
   if (!ALLOWED_NAME_STRINGS.includes(val)) {
-    document.getElementById('name-error').textContent = 'Неверное имя';
-    return;
+    document.getElementById('name-error').textContent = 'Неверное имя'; return;
   }
   currentName = val;
   localStorage.setItem(LS_NAME, currentName);
@@ -1044,14 +1286,12 @@ function submitName(){
   touchPresence(true);
 }
 
-/* ============ МОДАЛКА PRESENCE ============ */
+/* ============ PRESENCE MODAL ============ */
 document.getElementById('presence-badge').onclick = () => {
   document.getElementById('presence-modal').classList.remove('hidden');
   renderPresenceModal();
 };
-document.getElementById('presence-close').onclick = () => {
-  document.getElementById('presence-modal').classList.add('hidden');
-};
+document.getElementById('presence-close').onclick = () => document.getElementById('presence-modal').classList.add('hidden');
 document.getElementById('change-name-btn').onclick = () => {
   document.getElementById('presence-modal').classList.add('hidden');
   openNameModal();
@@ -1101,9 +1341,7 @@ document.getElementById('settings-btn').onclick = () => {
   document.getElementById('admin-settings').classList.toggle('hidden', !isAdmin(currentName));
   document.getElementById('settings-modal').classList.remove('hidden');
 };
-document.getElementById('settings-cancel').onclick = () => {
-  document.getElementById('settings-modal').classList.add('hidden');
-};
+document.getElementById('settings-cancel').onclick = () => document.getElementById('settings-modal').classList.add('hidden');
 document.getElementById('settings-save').onclick = async () => {
   const key = document.getElementById('api-key-input').value.trim();
   if (!key) { alert('Введите api_key'); return; }
@@ -1112,10 +1350,10 @@ document.getElementById('settings-save').onclick = async () => {
   document.getElementById('settings-modal').classList.add('hidden');
   remoteLoaded = false;
   await syncFromServer(true);
-  setSyncStatus('✅ JsonBox подключён. Синхронизация раз в 30 сек.');
+  setSyncStatus('✅ JsonBox подключён');
   touchPresence(true);
 };
-document.getElementById('reset-hour-select').addEventListener('change', e => {
+document.getElementById('reset-hour-select').addEventListener('change', async e => {
   if (!isAdmin(currentName)) {
     alert('Только администратор может менять этот параметр');
     e.target.value = getPostResetHour();
@@ -1126,52 +1364,58 @@ document.getElementById('reset-hour-select').addEventListener('change', e => {
   data.resetAt = nextResetTime();
   localStorage.setItem(LS_POST_COUNT, JSON.stringify(data));
   updatePostCounterUI();
-  commit();
+  await commit();
 });
 
 /* ============ СТАТУС ============ */
-function setSyncStatus(msg){
-  document.getElementById('sync-status').textContent = msg;
-}
+function setSyncStatus(msg){ document.getElementById('sync-status').textContent = msg; }
 function updateSyncStatus(){
-  if (!apiKey) {
-    setSyncStatus('⚙️ Нажмите ⚙️ и вставьте api_key от jsonbox.ru, чтобы включить синхронизацию.');
-  } else if (!remoteLoaded) {
-    setSyncStatus('⏳ Подключаемся к JsonBox…');
-  } else {
-    setSyncStatus('☁️ JsonBox · синхронизация раз в 30 сек');
-  }
+  if (!apiKey) setSyncStatus('⚙️ Нажмите ⚙️ и вставьте api_key от jsonbox.ru');
+  else if (!remoteLoaded) setSyncStatus('⏳ Подключаемся к JsonBox…');
+  else setSyncStatus('☁️ JsonBox · синхронизация раз в 30 сек');
 }
 
 /* ============ BACKUP ============ */
 document.getElementById('export-btn').onclick = () => {
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type:'application/json' });
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'shopping-list.json';
+  a.download = 'shopping-list-' + new Date().toISOString().slice(0,10) + '.json';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  localStorage.setItem(LS_LAST_BACKUP, String(Date.now()));
+  showToast('Резервная копия сохранена');
 };
 document.getElementById('import-input').onchange = async e => {
-  const f = e.target.files[0];
-  if (!f) return;
+  const f = e.target.files[0]; if (!f) return;
   try {
     const data = JSON.parse(await f.text());
     if (!data.recipes) throw new Error('bad');
     state = data;
     if (!state.presence) state.presence = {};
     if (!state.lastSeen) state.lastSeen = {};
+    if (!state.deletedRecipes) state.deletedRecipes = {};
+    if (!state.deletedPlan) state.deletedPlan = {};
     if (typeof state.postResetHour !== 'number') state.postResetHour = 0;
-    state.updatedAt = Date.now();
-    commit();
+    await commit();
+    showToast('Импортировано');
   } catch(err) { alert('Не удалось импортировать файл'); }
   e.target.value = '';
 };
-document.getElementById('clear-plan-btn').onclick = () => {
+document.getElementById('clear-plan-btn').onclick = async () => {
   if (!state.plan.length) return;
   if (!confirm('Убрать все рецепты из плана? Рецепты сохранятся, план очистится.')) return;
+  if (!state.deletedPlan) state.deletedPlan = {};
+  const now = Date.now();
+  for (const p of state.plan) state.deletedPlan[p.recipeId] = now;
   state.plan = [];
-  commit();
+  await commit();
+};
+document.getElementById('clear-stock-btn').onclick = async () => {
+  if (!Object.keys(state.stock).length) return;
+  if (!confirm('Обнулить колонку «Есть дома» для всех ингредиентов?')) return;
+  state.stock = {};
+  await commit();
 };
 
 /* ============ ТАБЫ ============ */
@@ -1180,19 +1424,31 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     activeTab = btn.dataset.tab;
+    if (shopState) exitShopMode();
     renderPlan();
   });
 });
 
-/* ============ INIT ============ */
-function uid(){
-  return (crypto.randomUUID ? crypto.randomUUID()
-          : 'id-' + Math.random().toString(36).slice(2) + Date.now());
-}
-function escapeHtml(s){
-  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* ============ BACKUP REMINDER ============ */
+function checkBackupReminder(){
+  const last = parseInt(localStorage.getItem(LS_LAST_BACKUP) || '0', 10);
+  const hasData = state.recipes.length > 0;
+  if (!hasData) return;
+  if (last === 0) {
+    showToast('💾 Не забудьте сделать резервную копию («Скачать JSON»).', 'warn');
+    return;
+  }
+  const days = Math.floor((Date.now() - last) / (24 * 60 * 60 * 1000));
+  if (days > 30) {
+    showToast(`💾 Последняя копия была ${days} дн. назад. Пора сделать новую.`, 'warn');
+  }
 }
 
+/* ============ INIT ============ */
+function uid(){ return (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Math.random().toString(36).slice(2) + Date.now()); }
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+applyTheme();
 document.getElementById('ing-list').appendChild(ingRow());
 render();
 updateSyncStatus();
@@ -1200,23 +1456,19 @@ updateSyncStatus();
 if (apiKey) syncFromServer(true).then(() => updateSyncStatus());
 if (!currentName) openNameModal(); else touchPresence(true);
 
-// GET-опрос каждые 30 секунд, только когда вкладка видима
 setInterval(async () => {
   if (!apiKey || document.hidden) return;
   await syncFromServer(false);
   updatePresenceUI();
 }, SYNC_INTERVAL_MS);
 
-// Heartbeat присутствия раз в 5 минут
 setInterval(() => {
   if (!apiKey || !currentName || document.hidden) return;
   touchPresence();
 }, PRESENCE_HEARTBEAT_MS);
 
-// Обновление счётчика раз в минуту
 setInterval(updatePostCounterUI, 60000);
 
-// Вернулись на вкладку — сразу подтянуть изменения и отметиться
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   if (!apiKey) return;
@@ -1224,9 +1476,48 @@ document.addEventListener('visibilitychange', () => {
   if (currentName) touchPresence(true);
 });
 
+window.addEventListener('online', () => {
+  setSyncStatus('☁️ Связь восстановлена. Синхронизация...');
+  if (apiKey) syncFromServer(true);
+  if (currentName) touchPresence(true);
+});
+
+window.addEventListener('offline', () => {
+  setSyncStatus('📴 Нет связи. Изменения сохраняются локально.');
+});
+
+// PWA update indicator
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+  let swReg = null;
+  navigator.serviceWorker.register('./service-worker.js').then(reg => {
+    swReg = reg;
+    reg.addEventListener('updatefound', () => {
+      const sw = reg.installing;
+      sw.addEventListener('statechange', () => {
+        if (sw.state === 'installed' && navigator.serviceWorker.controller) {
+          showToast('🔄 Доступна новая версия. Перезагрузите страницу.', 'warn');
+        }
+      });
+    });
+  }).catch(() => {});
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && swReg) swReg.update();
+  });
 }
+
+// Check backup reminder after a small delay
+setTimeout(checkBackupReminder, 3000);
+
+window.addEventListener('beforeunload', () => {
+  if (!apiKey || !currentName) return;
+  delete state.presence[CLIENT_ID];
+  fetch(`${API_URL}?action=store`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+    body: JSON.stringify({ data: state }),
+    keepalive: true
+  }).catch(() => {});
+});
 </script>
 </body>
 </html>
