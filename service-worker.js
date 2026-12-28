@@ -1,4 +1,4 @@
-const CACHE = 'shopping-v3';
+const CACHE = 'shopping-v4';
 const ASSETS = ['./index.html', './learn.html', './manifest.json'];
 
 self.addEventListener('install', e => {
